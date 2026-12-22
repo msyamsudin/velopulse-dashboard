@@ -24,7 +24,13 @@ VeloPulse adalah dashboard fitness untuk memvisualisasikan data saat latihan.
     ```
 
 3.  **Konfigurasi environment variable**:
-    Buat file `.env` di direktori root, lalu isi dengan konfigurasi berikut:
+    Salin templat di root, lalu isi nilainya:
+
+    ```bash
+    cp .env.example .env
+    ```
+
+    Isi `.env` dengan konfigurasi berikut:
 
     ```env
     # Konfigurasi Supabase
