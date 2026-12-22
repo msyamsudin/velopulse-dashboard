@@ -74,11 +74,7 @@ export const TelemetryLog = ({
                   }
                 }}
                 aria-label={t(isSimulating ? 'Stop demo telemetry' : 'Start demo telemetry')}
-                className={`vp-focus-ring flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-[9px] uppercase tracking-[0.16em] transition-colors ${
-                  isSimulating
-                    ? 'border-vp-warning/40 bg-vp-warning/10 text-vp-warning hover:bg-vp-warning/20'
-                    : 'border-vp-warning/40 bg-vp-warning/10 text-vp-warning hover:bg-vp-warning/20 hover:text-vp-warning'
-                }`}
+                className="vp-focus-ring flex items-center gap-2 rounded-lg border border-vp-warning/40 bg-vp-warning/10 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.16em] text-vp-warning transition-colors hover:bg-vp-warning/20"
               >
                 {isSimulating ? <Square size={11} /> : <FlaskConical size={12} />}
                 {t(isSimulating ? 'Stop demo' : 'Start demo')}
