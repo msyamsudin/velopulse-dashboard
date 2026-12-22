@@ -89,7 +89,6 @@ deployment berbeda.
 
 - Riwayat perubahan: [`CHANGELOG.md`](CHANGELOG.md)
 - Aturan commit, alur rilis, dan kebijakan cabang: [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Alasan di balik keputusan ini: [`docs/adr/`](docs/adr/)
 
 Perintah yang sering dipakai:
 

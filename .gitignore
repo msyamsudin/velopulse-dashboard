@@ -11,11 +11,9 @@ coverage/
 .app-data/
 src/data/
 scratch/
-# docs/ is local scratch space; docs/adr/ holds versioned decision records.
-docs/*
-!docs/adr/
+docs/
 benchmark/
+mockups/
 next-env.d.ts
-ROADMAP.md
 .freebuff/
 .vscode/

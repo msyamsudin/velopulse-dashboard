@@ -4,7 +4,7 @@ Dokumen ini menjelaskan cara perubahan masuk ke repositori ini: format commit,
 cara versi ditentukan, cara rilis dibuat, dan bagaimana pekerjaan yang dibantu AI
 dicatat.
 
-**Bahasa:** dokumen untuk manusia (README, CONTRIBUTING, ADR), komentar kode,
+**Bahasa:** dokumen untuk manusia (README, CONTRIBUTING), komentar kode,
 dan pesan commit ditulis dalam **Indonesia**. Identifier — nama variabel,
 fungsi, tipe, dan berkas — serta kunci i18n tetap **Inggris**: bahasa Indonesia
 masuk ke kalimat, bukan ke nama. Token yang dibaca mesin (tipe/scope commit,
@@ -286,11 +286,6 @@ membacanya otomatis alih-alih menebak.
   termasuk saat salah.
 - **Jangan longgarkan gate.** Karena throughput naik, satu-satunya yang menjaga
   kualitas adalah CI yang ketat. Jangan merge dengan tes yang di-skip.
-
-### 5.3 Catatan keputusan
-
-Alasan di balik keputusan arsitektur disimpan sebagai ADR di
-[`docs/adr/`](docs/adr/), bukan di percakapan. Percakapan hilang; berkas tidak.
 
 ---
 

@@ -54,7 +54,11 @@ supabase db push
 | --- | --- |
 | `20260524000000_baseline_workouts.sql` | Baseline `workouts` table, reconstructed from the app code |
 | `20260818131159_workouts_user_scoping.sql` | Per-user ownership: `user_id`, RLS policies, orphan-row claiming |
+| `20261015000000_profiles_user_scoping.sql` | Profil cloud per akun dengan `user_id` dan policy RLS sendiri |
+| `20261015000100_workouts_source_session_id.sql` | ID sesi lokal yang stabil untuk mencegah sesi bertimestamp sama tertukar |
 | `20261016000000_profiles_claim_orphan.sql` | Klaim profil lama dan pulihkan profil lokal saat pengguna masuk |
+| `20261024000000_profiles_columns.sql` | Kolom `resting_hr` dan `max_hr_source`, constraint rentang, serta trigger `updated_at` |
+| `20261024000100_profiles_orphan_availability.sql` | Fungsi `orphan_profile_available()` untuk menawarkan klaim profil tanpa membocorkan isinya |
 
 ## A note on the baseline
 
