@@ -1,6 +1,5 @@
 import { motion } from 'motion/react';
 import { FlaskConical, Square } from 'lucide-react';
-import { SaveAnimationTest } from './SaveAnimationTest';
 import { StatusPill } from './ui';
 import { useI18n } from '@/i18n';
 import { useBluetoothStore } from '@/store/useBluetoothStore';
@@ -41,7 +40,6 @@ export const TelemetryLog = ({
           <span className="opacity-50 text-[8px] font-normal">{'// Last 50 packets'}</span>
         </div>
         <div className="flex items-center gap-2">
-          <SaveAnimationTest />
           <button 
             onClick={copyLogs}
             className="px-2 py-1 rounded bg-vp-warning/10 border border-vp-warning/30 hover:bg-vp-warning/20 transition-colors text-[9px] flex items-center gap-1"

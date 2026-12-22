@@ -501,7 +501,6 @@ export const useBluetoothStore = create<BluetoothState>((set, get) => ({
   wheelCircumferenceM: 0,
 
   addLog: (message: string) => {
-    console.log(`[BLE DEBUG] ${message}`);
     set((state) => ({
       rawLogs: [message, ...state.rawLogs].slice(0, 50),
     }));

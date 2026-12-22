@@ -57,7 +57,6 @@ export const useHeartRateRecovery = () => {
   // 2. Auto-cancel / Resume if user starts pedaling during buffer or measuring
   useEffect(() => {
     if ((status === 'buffer' || status === 'measuring') && isBikeActive) {
-      console.log("[HRR] Activity resumed! Canceling HRR test.");
       resetHrr();
     }
   }, [isBikeActive, status, resetHrr]);
