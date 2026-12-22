@@ -1,17 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Settings, User, X } from 'lucide-react';
-import { AppConfig } from '@/lib/config-helper';
-import { resetSupabaseClientCache } from '@/lib/supabase';
-import { readBodyHistory, writeBodyHistory } from '@/lib/body-history';
-import { validateSupabaseConfig } from '@/lib/config-validator';
 import type { UserProfile } from '@/lib/profile';
 import { fetchProfileApi } from '@/lib/profile-api';
 
 // Components
 import { ProfileTab } from './settings/ProfileTab';
 import { SystemTab } from './settings/SystemTab';
-import { MasterLock } from './settings/MasterLock';
 import { IconButton, SegmentedControl } from './ui';
 import { useI18n } from '@/i18n';
 
@@ -44,40 +39,15 @@ export const SettingsModal = ({
 }: SettingsModalProps) => {
   const { locale, setLocale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<'profile' | 'system'>(initialTab);
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [isUnlocking, setIsUnlocking] = useState(false);
-  const [password, setPassword] = useState('');
-  const [unlockError, setUnlockError] = useState('');
-  
+
   // Draf hanya ada setelah pengguna menyunting. Selama `null`, formulir membaca
   // langsung profil yang dimuat induk, sehingga profil yang tiba belakangan
   // (retry berhasil) langsung terpakai tanpa efek sinkronisasi.
   const [draft, setDraft] = useState<UserProfile | null>(null);
   const profile = draft ?? loadedProfile;
   const setProfile = (next: UserProfile) => setDraft(next);
-  const [sysConfig, setSysConfig] = useState<Partial<AppConfig>>({
-    NEXT_PUBLIC_SUPABASE_URL: '',
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: '',
-    MASTER_PASSWORD: ''
-  });
-  const [setupRequired, setSetupRequired] = useState(false);
 
   const [profileSave, setProfileSave] = useState<SaveState>(IDLE_SAVE);
-  const [systemSave, setSystemSave] = useState<SaveState>(IDLE_SAVE);
-
-  const [supabaseValidating, setSupabaseValidating] = useState(false);
-  const [supabaseValidStatus, setSupabaseValidStatus] = useState<{valid: boolean, msg: string} | null>(null);
-
-  useEffect(() => {
-    // Fetch masked sys config
-    fetch('/api/config')
-      .then(res => res.json())
-      .then(data => {
-        setSysConfig(data);
-        setSetupRequired(Boolean(data.setupRequired));
-      })
-      .catch(err => console.error('Failed to load system config:', err));
-  }, []);
 
   // Sebuah profil hanya boleh disimpan bila nilainya diketahui. `error` berarti
   // pemuatan gagal dan isi formulir hanyalah nilai default, jadi menyimpannya
@@ -93,7 +63,7 @@ export const SettingsModal = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(profile)
       });
-      
+
       if (res.ok) {
         setProfileSave({ status: 'success', message: '' });
         onSave(profile);
@@ -117,141 +87,9 @@ export const SettingsModal = ({
     }
   };
 
-  const handleSaveSystem = async () => {
-    setSystemSave({ status: 'saving', message: '' });
-    try {
-      const res = await fetch('/api/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...sysConfig, password })
-      });
-      
-      if (res.ok) {
-        resetSupabaseClientCache();
-        setSystemSave({ status: 'success', message: '' });
-
-        if (sysConfig.NEXT_PUBLIC_SUPABASE_URL && sysConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-          window.setTimeout(() => {
-            window.location.reload();
-          }, 900);
-        }
-        
-        // If master password was changed, update local password state so validation/saving continues to work
-        if (sysConfig.MASTER_PASSWORD && sysConfig.MASTER_PASSWORD !== '●●●●●●●●●') {
-          setPassword(sysConfig.MASTER_PASSWORD);
-          setSysConfig(prev => ({
-            ...prev,
-            MASTER_PASSWORD: '●●●●●●●●●'
-          }));
-        }
-
-        setTimeout(() => setSystemSave(IDLE_SAVE), 2000);
-      } else {
-        const data = await res.json();
-        setUnlockError(data.error || t('Failed to save configuration'));
-        setSystemSave({ status: 'error', message: '' });
-      }
-    } catch {
-      setSystemSave({ status: 'error', message: '' });
-    }
-  };
-
-  const handleExport = async (encryptionPassword: string): Promise<string> => {
-    const res = await fetch('/api/config/backup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'export',
-        password, // current master password to authorize
-        encryptionPassword,
-        // Riwayat tubuh hanya ada di perangkat ini, jadi klien yang mengirimnya.
-        bodyHistory: readBodyHistory(),
-      })
-    });
-    
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || t('Failed to export configuration'));
-    }
-    return data.token;
-  };
-
-  const handleImport = async (token: string, decryptionPassword: string, masterPassword: string): Promise<boolean> => {
-    const res = await fetch('/api/config/backup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'import',
-        token,
-        decryptionPassword,
-        masterPassword
-      })
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || t('Failed to import configuration'));
-    }
-    if (data.bodyHistory) writeBodyHistory(data.bodyHistory);
-    return data.success || false;
-  };
-
-  const handleUnlock = async () => {
-    if (!password) {
-      setUnlockError(t('Password required'));
-      return;
-    }
-    setIsUnlocking(true);
-    setUnlockError('');
-    try {
-      if (setupRequired) {
-        const res = await fetch('/api/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ MASTER_PASSWORD: password }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setUnlockError(data.error || t('Could not set master password'));
-          return;
-        }
-        setSetupRequired(false);
-        setIsUnlocked(true);
-        return;
-      }
-      const res = await fetch('/api/config/validate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${password}`
-        },
-        body: JSON.stringify({ type: 'master' })
-      });
-      const data = await res.json();
-      if (res.ok && data.valid) {
-        setIsUnlocked(true);
-        setUnlockError('');
-      } else {
-        setUnlockError(data.error || t('Incorrect master password'));
-      }
-    } catch {
-      setUnlockError(t('Could not verify password. Check connection.'));
-    } finally {
-      setIsUnlocking(false);
-    }
-  };
-
-  const handleValidateSupabase = async () => {
-    setSupabaseValidating(true);
-    setSupabaseValidStatus(null);
-    const result = await validateSupabaseConfig(password, sysConfig.NEXT_PUBLIC_SUPABASE_URL, sysConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-    setSupabaseValidStatus(result);
-    setSupabaseValidating(false);
-  };
-
   return (
     <div className="fixed inset-0 z-100 flex items-center justify-center bg-vp-bg/85 p-4 backdrop-blur-xl">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         className="vp-panel-raised relative max-h-[92dvh] w-full max-w-2xl overflow-hidden p-0 shadow-2xl"
@@ -297,7 +135,7 @@ export const SettingsModal = ({
           </div>
           <AnimatePresence mode="wait">
             {activeTab === 'profile' ? (
-              <ProfileTab 
+              <ProfileTab
                 profile={profile}
                 setProfile={setProfile}
                 onSave={handleSaveProfile}
@@ -309,27 +147,8 @@ export const SettingsModal = ({
                 onRetryLoad={onRetryProfile}
                 onMeasureFtp={profileStatus === 'ready' ? onStartFtpTest : undefined}
               />
-            ) : !isUnlocked ? (
-              <MasterLock 
-                password={password}
-                setPassword={setPassword}
-                onUnlock={handleUnlock}
-                error={unlockError}
-                isUnlocking={isUnlocking}
-                setupRequired={setupRequired}
-              />
             ) : (
-              <SystemTab 
-                sysConfig={sysConfig}
-                setSysConfig={setSysConfig}
-                onSave={handleSaveSystem}
-                saveStatus={systemSave.status}
-                onValidateSupabase={handleValidateSupabase}
-                supabaseValidating={supabaseValidating}
-                supabaseValidStatus={supabaseValidStatus}
-                onExport={handleExport}
-                onImport={handleImport}
-              />
+              <SystemTab />
             )}
           </AnimatePresence>
         </div>

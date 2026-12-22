@@ -30,11 +30,10 @@ VeloPulse adalah dashboard fitness untuk memvisualisasikan data saat latihan.
     # Konfigurasi Supabase
     NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
     NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-
-    # Pengaturan Aplikasi
-    # Opsional: jika diisi, gunakan password yang kuat.
-    # Jika tidak diisi, aplikasi meminta Anda membuat password saat setup.
     ```
+
+    Nilai `NEXT_PUBLIC_*` dibaca saat build. Setelah mengubah `.env`, jalankan
+    ulang build (`pnpm run build`) lalu restart aplikasi; restart saja tidak cukup.
 
 ### Panduan Setup
 
@@ -98,25 +97,19 @@ pnpm run changelog -- --range v0.1.0..HEAD   # pratinjau catatan rilis
 pnpm run schema:check                        # pastikan schema.sql sinkron dengan migrasi
 ```
 
-## Akses Administratif
+## Konfigurasi Aplikasi
 
-- **Master Password**: Tidak ada password bawaan. Saat pertama kali membuka Settings > System, buat password minimal 12 karakter sebelum mengubah konfigurasi sensitif.
-- Setelah login pertama, konfigurasi disimpan di `.app-data/config.json`.
-- **Keamanan**: Master password di-hash dengan **bcrypt** (salt 10 rounds) sebelum disimpan. Password lama (plaintext) tetap diverifikasi dengan fallback komparasi langsung sampai diubah.
-- Environment variable `MASTER_PASSWORD` opsional dan tetap didukung sebagai cadangan jika file `.app-data/config.json` belum menyimpan master password. Konfigurasi lama yang sudah memiliki password tetap dapat digunakan.
+Konfigurasi Supabase hanya berasal dari environment variable:
+`NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` di `.env`.
+Settings > System hanya menampilkan status koneksi (read-only) dan petunjuk
+pengisian `.env`.
 
-## Backup & Restore
-
-Settings > System > Backup & Restore menyediakan export/import konfigurasi antar perangkat tanpa perlu memasukkan API key ulang.
-
-### Export
-
-1.  Masukkan master password untuk otorisasi.
-2.  Buat **encryption password** untuk mengamankan token.
-3.  Token terenkripsi (AES-256-GCM + PBKDF2 600.000 iterasi) akan dihasilkan — salin dan simpan.
-
-### Import
-
-1.  Tempel token dan masukkan **decryption password** yang sama saat export.
-2.  Sistem mendekripsi dan memvalidasi hanya field konfigurasi yang dikenal (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `MASTER_PASSWORD`).
-3.  Halaman akan reload, login dengan master password dari perangkat sebelumnya.
+- **Rebuild diperlukan**: `NEXT_PUBLIC_*` di-inline oleh Next.js saat
+  `pnpm run build`. Restart server saja tidak memuat nilai baru.
+- **Tidak ada master password, berkas `.app-data/config.json`, atau backup
+  konfigurasi terenkripsi.** Salin `.env` ke perangkat lain bila perlu.
+- **Pembersihan dari versi lama**: jika dulu Anda mengisi konfigurasi lewat UI,
+  hapus `.app-data/config.json` secara manual — berkas itu berisi secret lama
+  dan tidak dipakai lagi.
+- **Riwayat berat/resting HR** tetap tersimpan lokal per perangkat
+  (`localStorage`) dan tidak ikut disalin saat berpindah perangkat.

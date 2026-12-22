@@ -7,14 +7,13 @@ import { buildLogTag } from './version';
 const SUPABASE_FETCH_TIMEOUT_MS = 10_000;
 
 /**
- * Membangun klien Supabase dari konfigurasi runtime (config.json > .env).
- * Hanya berjalan di server, tempat `fs` tersedia lewat config-helper.
+ * Membangun klien Supabase dari konfigurasi environment (.env).
  */
 export const getServerSupabase = (accessToken: string): SupabaseClient => {
   const config = getAppConfig();
   const url = config.NEXT_PUBLIC_SUPABASE_URL || '';
   const key = config.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-  if (!url || !key) throw new Error('Supabase is not configured. Please set URL and key via Settings.');
+  if (!url || !key) throw new Error('Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.');
   return createClient(url, key, {
     global: {
       headers: { Authorization: `Bearer ${accessToken}` },

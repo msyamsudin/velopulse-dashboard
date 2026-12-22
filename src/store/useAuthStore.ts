@@ -39,8 +39,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
 
-    // Subscribe once per client instance (the client changes when the user
-    // saves new Supabase credentials in Settings).
+    // Subscribe once per client instance.
     if (currentClient !== client) {
       if (unsubscribeAuth) unsubscribeAuth();
       currentClient = client;

@@ -1,7 +1,6 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { writeBodyHistory } from '@/lib/body-history';
-import { ShieldCheck, ArrowRight, LogIn, Settings, Activity, Zap, Server, User, Loader2, Eye, EyeOff, AlertTriangle, RefreshCw } from 'lucide-react';
+import { motion } from 'motion/react';
+import { ShieldCheck, ArrowRight, LogIn, Settings, Activity, Zap, Server, User, AlertTriangle, RefreshCw } from 'lucide-react';
+import { APP_VERSION } from '@/lib/version';
 import { useI18n } from '@/i18n';
 
 export interface ConnectionError {
@@ -45,52 +44,6 @@ export const SetupLanding = ({
 }: SetupLandingProps) => {
   const { t } = useI18n();
 
-  // Restore states
-  const [isRestoreOpen, setIsRestoreOpen] = useState(false);
-  const [token, setToken] = useState('');
-  const [password, setPassword] = useState('');
-  const [masterPassword, setMasterPassword] = useState('');
-  const [showDecryptionPassword, setShowDecryptionPassword] = useState(false);
-  const [showMasterPassword, setShowMasterPassword] = useState(false);
-  const [isRestoring, setIsRestoring] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleRestore = async () => {
-    setIsRestoring(true);
-    setError('');
-    setSuccess(false);
-    try {
-      const res = await fetch('/api/config/backup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'import',
-          token,
-          decryptionPassword: password,
-          masterPassword
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || t('Failed to restore configuration'));
-      }
-
-      // Token versi baru membawa riwayat berat/resting HR; simpan sebelum reload.
-      if (data.bodyHistory) writeBodyHistory(data.bodyHistory);
-
-      setSuccess(true);
-      setTimeout(() => {
-        window.location.reload();
-      }, 1500);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('Restore failed'));
-    } finally {
-      setIsRestoring(false);
-    }
-  };
-
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-hw-bg overflow-hidden relative">
       <motion.div
@@ -132,9 +85,8 @@ export const SetupLanding = ({
                     {t('What to do next')}
                   </p>
                   <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-hw-text/80">
-                    <li>{t('Create a device master password when prompted.')}</li>
-                    <li>{t('Enter the Supabase project URL and anon key in System settings.')}</li>
-                    <li>{t('Validate the connection, then apply the configuration. Login opens next.')}</li>
+                    <li>{t('Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env, then rebuild the app.')}</li>
+                    <li>{t('Reload this page; the sign-in screen opens next.')}</li>
                   </ol>
                 </div>
               )}
@@ -227,96 +179,6 @@ export const SetupLanding = ({
                     {t('Return to sign in')}
                   </button>
                 )}
-
-                <div className="pt-4 border-t border-vp-text/5 w-full">
-                  <button
-                    onClick={() => setIsRestoreOpen(!isRestoreOpen)}
-                    className="text-[10px] font-mono uppercase tracking-widest text-hw-accent/60 hover:text-hw-accent transition-colors flex items-center gap-2 outline-none"
-                  >
-                    <Server size={12} />
-                    {t('Or restore from a backup token')}
-                  </button>
-
-                  <AnimatePresence>
-                    {isRestoreOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        className="overflow-hidden space-y-3 mt-4"
-                      >
-                        <div className="space-y-2">
-                          <label className="text-[9px] font-mono uppercase tracking-widest text-hw-muted">{t('Paste encrypted configuration token')}</label>
-                          <textarea
-                            value={token}
-                            onChange={(e) => setToken(e.target.value)}
-                            placeholder={t('Paste token here...')}
-                            rows={3}
-                            className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 p-3 font-mono text-[9px] text-hw-text outline-none resize-none focus:border-hw-accent/30"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[9px] font-mono uppercase tracking-widest text-hw-muted">{t('Decryption Password')}</label>
-                          <div className="relative">
-                            <input
-                              key={showDecryptionPassword ? 'dp-text' : 'dp-pass'}
-                              type={showDecryptionPassword ? "text" : "password"}
-                              value={password}
-                              onChange={(e) => setPassword(e.target.value)}
-                              placeholder={t('Enter decryption password')}
-                              autoComplete="new-password"
-                              className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 p-3 pr-12 font-mono text-[9px] text-hw-text outline-none focus:border-hw-accent/30"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowDecryptionPassword(!showDecryptionPassword)}
-                              className="absolute right-4 top-1/2 -translate-y-1/2 text-hw-accent/60 hover:text-hw-accent transition-colors"
-                            >
-                              {showDecryptionPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                            </button>
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[9px] font-mono uppercase tracking-widest text-hw-muted">{t('Device Master Password')}</label>
-                          <div className="relative">
-                            <input
-                              key={showMasterPassword ? 'mp-text' : 'mp-pass'}
-                              type={showMasterPassword ? 'text' : 'password'}
-                              value={masterPassword}
-                              onChange={(e) => setMasterPassword(e.target.value)}
-                              placeholder={t('Enter device master password')}
-                              autoComplete="current-password"
-                              className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 p-3 pr-12 font-mono text-[9px] text-hw-text outline-none focus:border-hw-accent/30"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowMasterPassword(!showMasterPassword)}
-                              aria-label={showMasterPassword ? t('Hide password') : t('Show password')}
-                              className="absolute right-4 top-1/2 -translate-y-1/2 text-hw-accent/60 hover:text-hw-accent transition-colors"
-                            >
-                              {showMasterPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                            </button>
-                          </div>
-                        </div>
-                        <button
-                          onClick={handleRestore}
-                          disabled={!token || !password || !masterPassword || isRestoring}
-                          className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-vp-accent/10 hover:bg-vp-accent/20 text-vp-text font-mono uppercase tracking-widest text-[10px] rounded-xl transition-all disabled:opacity-50"
-                        >
-                          {isRestoring ? <Loader2 size={12} className="animate-spin" /> : <Server size={12} />}
-                          {t('Restore Configuration')}
-                        </button>
-
-                        {error && (
-                          <p className="text-[10px] font-mono text-vp-danger mt-2">{error}</p>
-                        )}
-                        {success && (
-                          <p className="text-[10px] font-mono text-hw-accent mt-2">{t('Import success! Reloading...')}</p>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
               </div>
             </div>
 
@@ -340,7 +202,7 @@ export const SetupLanding = ({
         </div>
 
         <p className="text-center mt-8 text-[9px] font-mono text-hw-muted uppercase tracking-[0.3em]">
-          VeloPulse Core System v1.1.0 // {t('Waiting for Handshake')}
+          VeloPulse Core System v{APP_VERSION} {'// '}{t('Waiting for Handshake')}
         </p>
       </motion.div>
     </div>

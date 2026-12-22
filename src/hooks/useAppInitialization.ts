@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { isSystemConfigured } from '@/lib/config-helper';
 import { DEFAULT_PROFILE, type UserProfile } from '@/lib/profile';
 import {
   getLatestRestingHr,
@@ -182,10 +182,9 @@ export const useAppInitialization = () => {
     return () => clearInterval(interval);
   }, [clearStaleData]);
 
-  const { data: sysConfigCheck, refetch: refetchSysCheck } = useQuery({
-    queryKey: ['sysConfigCheck'],
-    queryFn: () => fetch('/api/config/check').then(res => res.json()),
-  });
+  // Konfigurasi berasal dari env yang di-inline saat build; nilainya sama di
+  // client dan server, jadi tidak perlu route API.
+  const sysConfigCheck = isSystemConfigured();
 
   useEffect(() => {
     loadHistory();
@@ -201,6 +200,5 @@ export const useAppInitialization = () => {
     claimOrphanProfile,
     retryProfile: loadProfile,
     sysConfigCheck,
-    refetchSysCheck,
   };
 };

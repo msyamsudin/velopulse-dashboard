@@ -17,8 +17,8 @@ beforeEach(() => {
 });
 
 const renderModal = (profileStatus: 'loading' | 'ready' | 'error' | 'new') => {
-  // Permintaan konfigurasi sistem dibiarkan menggantung: tes ini hanya peduli
-  // pada jalur profil, dan state yang tidak selesai tidak memicu act warning.
+  // Permintaan jaringan dibiarkan menggantung: tes ini hanya peduli pada jalur
+  // profil, dan state yang tidak selesai tidak memicu act warning.
   const fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(() => new Promise<Response>(() => {}));

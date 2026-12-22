@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { readPublicSupabaseConfig } from '@/lib/config-helper';
 import { classifySupabaseError, SupabaseErrorInfo } from '@/lib/supabase-errors';
 
 export type CloudStatus =
@@ -18,17 +19,12 @@ let probeClient: SupabaseClient | null = null;
 let probeClientConfig: { url: string; key: string } | null = null;
 
 /**
- * Returns a cached client for the probe, recreated only when the config
- * changes (e.g. the user saved new credentials in Settings).
+ * Returns a cached client for the probe.
  *
- * It deliberately does NOT reuse getSupabaseClient(): that helper caches a
- * null client for 30s after any failure, which would mislabel a network
- * outage as "not configured".
- *
- * To keep this probe inert and separate from the real auth client, it uses
- * its own storage key and never persists/refreshes sessions. That prevents
- * both the "Multiple GoTrueClient instances" warning (auth-js counts
- * instances per storage key) and any interference with the real session.
+ * It deliberately does NOT reuse getSupabaseClient(): the probe keeps its own
+ * client, storage key, and never persists/refreshes sessions. That prevents
+ * both the "Multiple GoTrueClient instances" warning (auth-js counts instances
+ * per storage key) and any interference with the real session.
  */
 const getProbeClient = (url: string, key: string): SupabaseClient => {
   if (probeClient && probeClientConfig?.url === url && probeClientConfig?.key === key) {
@@ -49,28 +45,21 @@ const getProbeClient = (url: string, key: string): SupabaseClient => {
 
 /**
  * Lightweight probe that distinguishes the failure modes the UI cares about:
- *  - config is missing entirely (Settings never filled in),
+ *  - config is missing entirely (env vars not set),
  *  - the app has no network connection,
  *  - Supabase itself is unreachable / paused / rejecting the anon key.
- *
- * It fetches the client-safe config directly instead of reusing
- * getSupabaseClient(), because that helper caches a null client for 30s after
- * any failure — which would mislabel a network outage as "not configured".
  */
 export const probeCloudStatus = async (): Promise<CloudStatus> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
 
   try {
-    const res = await fetch('/api/config/public', { signal: controller.signal });
-    if (!res.ok) throw new Error(`Config endpoint returned ${res.status}`);
-
-    const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: key } = await res.json();
-    if (!url || !key || !url.startsWith('https://')) {
+    const config = readPublicSupabaseConfig();
+    if (!config) {
       return { state: 'config-missing' };
     }
 
-    const client = getProbeClient(url, key);
+    const client = getProbeClient(config.url, config.key);
     const { error } = await client
       .from('workouts')
       .select('id', { head: true, count: 'exact' })

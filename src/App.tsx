@@ -117,7 +117,6 @@ export default function App() {
     claimOrphanProfile,
     retryProfile,
     sysConfigCheck,
-    refetchSysCheck,
   } = useAppInitialization();
 
   const [viewMode, setViewMode] = useState<'grid' | 'telemetry'>('grid');
@@ -316,10 +315,7 @@ export default function App() {
           profileStatus={profileStatus}
           profileError={profileError}
           onRetryProfile={retryProfile}
-          onClose={() => {
-            setShowSettings(false);
-            refetchSysCheck();
-          }}
+          onClose={() => setShowSettings(false)}
           onSave={(profile) => setUserProfile(profile)}
         />
       );
@@ -346,10 +342,7 @@ export default function App() {
               initialTab={needsSystemSetup ? 'system' : 'profile'}
               profileError={profileError}
               onRetryProfile={retryProfile}
-              onClose={() => {
-                setShowSettings(false);
-                refetchSysCheck();
-              }}
+              onClose={() => setShowSettings(false)}
               onSave={(profile) => setUserProfile(profile)}
             />
           )}
