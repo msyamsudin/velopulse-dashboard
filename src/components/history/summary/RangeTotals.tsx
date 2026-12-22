@@ -23,11 +23,11 @@ interface RangeTotalsProps {
  * surging training load is a warning — the same stance Load Guidance takes.
  */
 const DELTA_TONE: Record<TotalsKey, { up: string; down: string }> = {
-  distance: { up: 'text-emerald-300', down: 'text-rose-300' },
-  duration: { up: 'text-emerald-300', down: 'text-rose-300' },
-  calories: { up: 'text-emerald-300', down: 'text-rose-300' },
-  sessions: { up: 'text-emerald-300', down: 'text-rose-300' },
-  trimp: { up: 'text-amber-300', down: 'text-blue-300' },
+  distance: { up: 'text-vp-positive', down: 'text-vp-danger' },
+  duration: { up: 'text-vp-positive', down: 'text-vp-danger' },
+  calories: { up: 'text-vp-positive', down: 'text-vp-danger' },
+  sessions: { up: 'text-vp-positive', down: 'text-vp-danger' },
+  trimp: { up: 'text-vp-warning', down: 'text-vp-info' },
 };
 
 const DeltaBadge = ({ metric, delta }: { metric: TotalsKey; delta?: MetricDelta }) => {
@@ -35,7 +35,7 @@ const DeltaBadge = ({ metric, delta }: { metric: TotalsKey; delta?: MetricDelta 
 
   if (!delta || !delta.hasBaseline || delta.value === null) {
     return (
-      <span className="text-[9px] font-mono uppercase tracking-[0.12em] text-white/25">
+      <span className="text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/25">
         {t('No comparison')}
       </span>
     );
@@ -45,7 +45,7 @@ const DeltaBadge = ({ metric, delta }: { metric: TotalsKey; delta?: MetricDelta 
     ? DELTA_TONE[metric].up
     : delta.direction === 'down'
       ? DELTA_TONE[metric].down
-      : 'text-white/45';
+      : 'text-vp-text/45';
   const Icon = delta.direction === 'up' ? ArrowUpRight : delta.direction === 'down' ? ArrowDownRight : Minus;
 
   return (
@@ -73,24 +73,24 @@ export const RangeTotals = ({
   ] as const;
 
   return (
-    <section className="rounded-xl border border-white/8 bg-white/[0.025] px-4 py-3">
+    <section className="rounded-xl border border-vp-text/8 bg-vp-accent/[0.025] px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-hw-accent">
           {t('Range totals')}
         </div>
-        <div className="text-[9px] font-mono uppercase tracking-[0.12em] text-white/30">
+        <div className="text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/30">
           {comparisonSummary?.label ?? t('No comparison')}
         </div>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {cells.map(cell => (
-          <div key={cell.key} className="rounded-lg border border-white/6 bg-black/20 px-3 py-2.5">
+          <div key={cell.key} className="rounded-lg border border-vp-text/6 bg-vp-bg/20 px-3 py-2.5">
             <div className="text-[8px] font-mono uppercase tracking-[0.16em] text-hw-muted">{cell.label}</div>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="font-mono text-xl font-bold tabular-nums text-white">{cell.value}</span>
+              <span className="font-mono text-xl font-bold tabular-nums text-vp-text">{cell.value}</span>
               {cell.unit && (
-                <span className="text-[8px] font-mono uppercase tracking-[0.1em] text-white/35">{cell.unit}</span>
+                <span className="text-[8px] font-mono uppercase tracking-[0.1em] text-vp-text/35">{cell.unit}</span>
               )}
             </div>
             <div className="mt-1">
@@ -101,22 +101,22 @@ export const RangeTotals = ({
       </div>
 
       {summaryInsights && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/6 pt-2 text-[9px] font-mono uppercase tracking-[0.12em] text-white/40">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-vp-text/6 pt-2 text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/40">
           <span>
             {t('Avg / Session')}{' '}
-            <b className="text-white/70">{summaryInsights.avgDistancePerSession} KM</b>
+            <b className="text-vp-text/70">{summaryInsights.avgDistancePerSession} KM</b>
           </span>
-          <span className="text-white/15">·</span>
+          <span className="text-vp-text/15">·</span>
           <span>
-            <b className="text-white/70">{summaryInsights.avgDurationPerSession}</b>
+            <b className="text-vp-text/70">{summaryInsights.avgDurationPerSession}</b>
           </span>
-          <span className="text-white/15">·</span>
+          <span className="text-vp-text/15">·</span>
           <span>
             {summaryInsights.activeDaysLabel} {t('active')}
           </span>
-          <span className="text-white/15">·</span>
+          <span className="text-vp-text/15">·</span>
           <span>
-            {t('Current Streak')} <b className="text-white/70">{summaryInsights.currentStreakLabel}</b>
+            {t('Current Streak')} <b className="text-vp-text/70">{summaryInsights.currentStreakLabel}</b>
           </span>
         </div>
       )}

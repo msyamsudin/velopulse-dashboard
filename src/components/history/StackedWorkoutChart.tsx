@@ -190,13 +190,13 @@ export const StackedWorkoutChart = ({ data, stats }: StackedWorkoutChartProps) =
           >
             {/* Left Sidebar: Labels */}
             <div className="w-[180px] flex flex-col justify-center px-8 py-4 border-r border-hw-border bg-hw-muted/5">
-              <div className="text-sm font-bold text-white mb-1 uppercase tracking-tight">{track.name}</div>
+              <div className="text-sm font-bold text-vp-text mb-1 uppercase tracking-tight">{track.name}</div>
               <div className="text-[10px] text-hw-muted font-mono uppercase tracking-widest opacity-60">Max {track.max}</div>
               <div className="text-[10px] text-hw-muted font-mono uppercase tracking-widest opacity-60">Avg {track.avg}</div>
             </div>
 
             {/* Main Chart Area */}
-            <div className="flex-1 relative group bg-black/10">
+            <div className="flex-1 relative group bg-vp-bg/10">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                   data={chartData}
@@ -244,7 +244,7 @@ export const StackedWorkoutChart = ({ data, stats }: StackedWorkoutChartProps) =
 
             <div className="w-[120px] flex flex-col items-center justify-center border-l border-hw-border bg-hw-muted/5">
               <div className="flex flex-col items-center">
-                <span className="text-2xl font-bold text-white tabular-nums leading-none">
+                <span className="text-2xl font-bold text-vp-text tabular-nums leading-none">
                   {(() => {
                     const activeData = activeIndex !== null ? chartData[activeIndex] : chartData[chartData.length - 1];
                     return (activeData?.[track.dataKey] || 0).toFixed(1);

@@ -22,17 +22,17 @@ interface LoadGuidanceProps {
 }
 
 const statusTone = (loadRatio: number | null) => {
-  if (loadRatio === null) return 'border-white/12 bg-white/5 text-white/55';
-  if (loadRatio < 0.8) return 'border-blue-400/25 bg-blue-400/10 text-blue-200';
-  if (loadRatio <= 1.3) return 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200';
-  if (loadRatio <= 1.5) return 'border-yellow-400/25 bg-yellow-400/10 text-yellow-200';
-  return 'border-red-400/25 bg-red-400/10 text-red-200';
+  if (loadRatio === null) return 'border-vp-text/12 bg-vp-accent/5 text-vp-text/55';
+  if (loadRatio < 0.8) return 'border-vp-info/25 bg-vp-info/10 text-vp-info';
+  if (loadRatio <= 1.3) return 'border-vp-positive/25 bg-vp-positive/10 text-vp-positive';
+  if (loadRatio <= 1.5) return 'border-vp-warning/25 bg-vp-warning/10 text-vp-warning';
+  return 'border-vp-danger/25 bg-vp-danger/10 text-vp-danger';
 };
 
 const recommendationTone = (recommendation: TrainingLoadMetrics['recommendation']) => {
-  if (recommendation === 'Recovery') return 'border-orange-400/30 bg-orange-400/10 text-orange-300';
-  if (recommendation === 'Build') return 'border-blue-400/30 bg-blue-400/10 text-blue-300';
-  return 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300';
+  if (recommendation === 'Recovery') return 'border-vp-warning/30 bg-vp-warning/10 text-vp-warning';
+  if (recommendation === 'Build') return 'border-vp-info/30 bg-vp-info/10 text-vp-info';
+  return 'border-vp-positive/30 bg-vp-positive/10 text-vp-positive';
 };
 
 /**
@@ -75,14 +75,14 @@ export const LoadGuidance = ({
   ];
 
   return (
-    <section className="rounded-xl border border-blue-400/20 bg-blue-400/5 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-blue-400/10 pb-3">
+    <section className="rounded-xl border border-vp-info/20 bg-vp-info/5 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-vp-info/10 pb-3">
         <div>
-          <div className="flex items-center gap-2 text-[9px] font-mono uppercase tracking-[0.2em] text-blue-300">
+          <div className="flex items-center gap-2 text-[9px] font-mono uppercase tracking-[0.2em] text-vp-info">
             <Activity size={12} />
             {t('Load & recovery')}
           </div>
-          <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.12em] text-white/45">
+          <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.12em] text-vp-text/45">
             {t('7-day load compared with a 3-week baseline')}
           </div>
         </div>
@@ -98,19 +98,19 @@ export const LoadGuidance = ({
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cells.map(cell => (
-          <div key={cell.key} className="rounded-xl border border-blue-400/15 bg-black/20 px-4 py-3">
+          <div key={cell.key} className="rounded-xl border border-vp-info/15 bg-vp-bg/20 px-4 py-3">
             <div className="text-[8px] text-hw-muted uppercase font-mono tracking-[0.2em]">{cell.label}</div>
-            <div className="mt-1 text-2xl font-bold font-mono text-blue-200 tabular-nums">
-              {cell.value} <span className="text-[9px] font-normal text-white/35">TRIMP</span>
+            <div className="mt-1 text-2xl font-bold font-mono text-vp-info tabular-nums">
+              {cell.value} <span className="text-[9px] font-normal text-vp-text/35">TRIMP</span>
             </div>
-            <div className="mt-1 text-[9px] font-mono uppercase tracking-[0.12em] text-white/40">{cell.detail}</div>
+            <div className="mt-1 text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/40">{cell.detail}</div>
           </div>
         ))}
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-blue-400/15 bg-black/20 px-4 py-3">
-          <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-blue-300">{t('Load Ratio')}</div>
+        <div className="rounded-xl border border-vp-info/15 bg-vp-bg/20 px-4 py-3">
+          <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-vp-info">{t('Load Ratio')}</div>
           <LoadRatioGauge
             loadRatio={loadRatio}
             loadRatioDelta={loadRatioDelta}
@@ -118,7 +118,7 @@ export const LoadGuidance = ({
           />
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-blue-400/15 bg-black/20">
+        <div className="overflow-hidden rounded-xl border border-vp-info/15 bg-vp-bg/20">
           <WeeklyLoadChart
             loadRatioChartData={loadRatioChartData}
             loadRatioChartMax={loadRatioChartMax}
@@ -129,35 +129,35 @@ export const LoadGuidance = ({
       </div>
 
       {globalSummary.hrrSessions > 0 && (
-        <div className="mt-3 rounded-xl border border-emerald-400/15 bg-emerald-400/5 px-4 py-2.5">
+        <div className="mt-3 rounded-xl border border-vp-positive/15 bg-vp-positive/5 px-4 py-2.5">
           <HeartRateRecovery globalSummary={globalSummary} />
         </div>
       )}
 
-      <details className="group mt-3 rounded-xl border border-white/8 bg-black/20 px-4 py-3">
-        <summary className="vp-focus-ring flex cursor-pointer list-none items-center gap-2 text-[9px] font-mono uppercase tracking-[0.18em] text-blue-300">
+      <details className="group mt-3 rounded-xl border border-vp-text/8 bg-vp-bg/20 px-4 py-3">
+        <summary className="vp-focus-ring flex cursor-pointer list-none items-center gap-2 text-[9px] font-mono uppercase tracking-[0.18em] text-vp-info">
           <ChevronRight size={12} className="transition-transform group-open:rotate-90" />
           {t('Load detail')}
-          <span className="tracking-[0.12em] text-white/30">{t('Plain-language readout')}</span>
+          <span className="tracking-[0.12em] text-vp-text/30">{t('Plain-language readout')}</span>
         </summary>
 
         <div className="mt-3 space-y-3">
           <p className="text-sm leading-6 text-vp-text">
-            {loadAnalysisText} <span className="text-white/70">{loadAnalysisSummary}</span>
+            {loadAnalysisText} <span className="text-vp-text/70">{loadAnalysisSummary}</span>
           </p>
-          <p className="border-t border-white/6 pt-2 text-xs leading-5 text-white/50">
+          <p className="border-t border-vp-text/6 pt-2 text-xs leading-5 text-vp-text/50">
             {loadAnalysisDetail}
           </p>
-          <p className="text-xs leading-5 text-white/40">
+          <p className="text-xs leading-5 text-vp-text/40">
             {t('A ratio near 1.0 means this week is close to your usual load. Above 1.3 means the week is ramping up.')}
           </p>
 
-          <div className="rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2.5">
-            <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-blue-300">
+          <div className="rounded-lg border border-vp-text/8 bg-vp-accent/[0.03] px-3 py-2.5">
+            <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-vp-info">
               {t('Practical recommendation')}
             </div>
-            <p className="mt-2 text-sm leading-6 text-white/70">{t(trainingLoadMetrics.recommendationDetail)}</p>
-            <p className="mt-2 border-t border-white/6 pt-2 text-[10px] leading-5 text-white/40">
+            <p className="mt-2 text-sm leading-6 text-vp-text/70">{t(trainingLoadMetrics.recommendationDetail)}</p>
+            <p className="mt-2 border-t border-vp-text/6 pt-2 text-[10px] leading-5 text-vp-text/40">
               {t('Guidance is based only on recorded heart-rate load. Check your actual fatigue, sleep, soreness, illness, pain, and recovery before deciding how to train.')}
             </p>
           </div>

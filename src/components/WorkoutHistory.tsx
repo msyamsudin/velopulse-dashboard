@@ -366,7 +366,7 @@ export const WorkoutHistory = ({
                           downloadSummaryCSV(sessions);
                           setExportMenuOpen(false);
                         }}
-                        className="block w-full px-4 py-2.5 text-left text-[10px] font-mono uppercase tracking-widest text-vp-text transition-colors hover:bg-white/5"
+                        className="block w-full px-4 py-2.5 text-left text-[10px] font-mono uppercase tracking-widest text-vp-text transition-colors hover:bg-vp-accent/5"
                       >
                         Export CSV
                       </button>
@@ -376,7 +376,7 @@ export const WorkoutHistory = ({
                           downloadSummaryJSON(sessions);
                           setExportMenuOpen(false);
                         }}
-                        className="block w-full px-4 py-2.5 text-left text-[10px] font-mono uppercase tracking-widest text-vp-text transition-colors hover:bg-white/5"
+                        className="block w-full px-4 py-2.5 text-left text-[10px] font-mono uppercase tracking-widest text-vp-text transition-colors hover:bg-vp-accent/5"
                       >
                         Export JSON
                       </button>
@@ -386,7 +386,7 @@ export const WorkoutHistory = ({
                           printSummaryPDF(sessions, locale, t);
                           setExportMenuOpen(false);
                         }}
-                        className="block w-full px-4 py-2.5 text-left text-[10px] font-mono uppercase tracking-widest text-vp-text transition-colors hover:bg-white/5"
+                        className="block w-full px-4 py-2.5 text-left text-[10px] font-mono uppercase tracking-widest text-vp-text transition-colors hover:bg-vp-accent/5"
                       >
                         Export PDF
                       </button>
@@ -434,7 +434,7 @@ export const WorkoutHistory = ({
             {viewMode === 'sessions' ? (
               <div className="flex-1 flex flex-col overflow-hidden">
                 {sessions.length > 0 && (
-                  <div className="mb-3 flex flex-col gap-2 rounded-lg border border-vp-border bg-white/[0.03] p-2.5">
+                  <div className="mb-3 flex flex-col gap-2 rounded-lg border border-vp-border bg-vp-accent/[0.03] p-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="relative min-w-[260px] flex-1 lg:max-w-xl">
                         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-vp-muted" />

@@ -99,7 +99,7 @@ const getPreviousRangeBounds = (range: UseWorkoutHistoryDataProps['summaryRange'
 
 const buildZoneStats = (maxHr: number) => {
   const ZONE_NAMES = ['Warm Up', 'Fat Burn', 'Aerobic', 'Anaerobic', 'Peak'];
-  const ZONE_COLORS = ['text-hw-muted', 'text-green-400', 'text-hw-accent', 'text-orange-500', 'text-red-500'];
+  const ZONE_COLORS = ['text-hw-muted', 'text-vp-positive', 'text-hw-accent', 'text-vp-warning', 'text-vp-danger'];
 
   return HR_ZONES.map((z, i) => ({
     label: ZONE_NAMES[i],

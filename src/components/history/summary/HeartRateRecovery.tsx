@@ -27,28 +27,28 @@ export const HeartRateRecovery = ({ globalSummary }: HeartRateRecoveryProps) => 
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 items-center gap-3">
         <div>
-          <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-emerald-300">
+          <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-vp-positive">
             {t('Heart Rate Recovery')}
           </div>
-          <div className="mt-0.5 text-[9px] font-mono uppercase tracking-[0.12em] text-white/40">
+          <div className="mt-0.5 text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/40">
             {globalSummary.hrrSessions}/{globalSummary.totalSessions} {t('sessions')}
           </div>
         </div>
         <Sparkline series={[{ values: series, color: '#35f0bd' }]} label={t('Heart Rate Recovery')} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[9px] font-mono uppercase tracking-[0.12em] text-white/45">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/45">
         <span>
-          {t('Avg HRR')} <b className="text-white/80">{globalSummary.avgHrr ?? '--'}</b> BPM
+          {t('Avg HRR')} <b className="text-vp-text/80">{globalSummary.avgHrr ?? '--'}</b> BPM
         </span>
         <span>
-          {t('Best HRR')} <b className="text-white/80">{globalSummary.bestHrr ?? '--'}</b> BPM
+          {t('Best HRR')} <b className="text-vp-text/80">{globalSummary.bestHrr ?? '--'}</b> BPM
         </span>
         <span>
-          {t('Latest')} <b className="text-white/80">{latest ?? '--'}</b> BPM
+          {t('Latest')} <b className="text-vp-text/80">{latest ?? '--'}</b> BPM
           {latestDelta !== null && (
             // A larger 2-minute HR drop is better recovery: up is good, down is a watch signal.
-            <b className={`ml-1 ${latestDelta > 0 ? 'text-emerald-300' : latestDelta < 0 ? 'text-amber-300' : 'text-white/50'}`}>
+            <b className={`ml-1 ${latestDelta > 0 ? 'text-vp-positive' : latestDelta < 0 ? 'text-vp-warning' : 'text-vp-text/50'}`}>
               {latestDelta > 0 ? '+' : ''}{latestDelta}
             </b>
           )}

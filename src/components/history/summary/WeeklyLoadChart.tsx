@@ -19,7 +19,7 @@ export const WeeklyLoadChart = ({
 
   return (
     <div className="px-4 py-3">
-      <div className="mb-2 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.14em] text-white/45">
+      <div className="mb-2 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.14em] text-vp-text/45">
         <span>{t('Weekly load chart')}</span>
         <span>{t('TRIMP')}</span>
       </div>
@@ -44,11 +44,11 @@ export const WeeklyLoadChart = ({
         </ResponsiveContainer>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <div className="rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-mono text-white/65">
-          <span className="mr-1 inline-block h-2 w-2 rounded-full bg-vp-info" /> {t('Acute load')} <b className="float-right text-white">{acuteLoad}</b>
+        <div className="rounded-md border border-vp-text/10 bg-vp-accent/5 px-2 py-1.5 text-[9px] font-mono text-vp-text/65">
+          <span className="mr-1 inline-block h-2 w-2 rounded-full bg-vp-info" /> {t('Acute load')} <b className="float-right text-vp-text">{acuteLoad}</b>
         </div>
-        <div className="rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-mono text-white/65">
-          <span className="mr-1 inline-block h-2 w-2 rounded-full bg-vp-distance" /> {t('Chronic baseline')} <b className="float-right text-white">{chronicLoad}</b>
+        <div className="rounded-md border border-vp-text/10 bg-vp-accent/5 px-2 py-1.5 text-[9px] font-mono text-vp-text/65">
+          <span className="mr-1 inline-block h-2 w-2 rounded-full bg-vp-distance" /> {t('Chronic baseline')} <b className="float-right text-vp-text">{chronicLoad}</b>
         </div>
       </div>
     </div>

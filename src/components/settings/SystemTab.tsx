@@ -122,7 +122,7 @@ export const SystemTab = ({
                 type="text" 
                 value={sysConfig.NEXT_PUBLIC_SUPABASE_URL || ''}
                 onChange={(e) => setSysConfig({...sysConfig, NEXT_PUBLIC_SUPABASE_URL: e.target.value})}
-                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-white/[0.035] p-3 font-mono text-[10px] text-vp-text outline-none transition-colors focus:border-vp-accent/50"
+                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-accent/[0.035] p-3 font-mono text-[10px] text-vp-text outline-none transition-colors focus:border-vp-accent/50"
               />
             </div>
             <div className="space-y-2">
@@ -133,7 +133,7 @@ export const SystemTab = ({
                 type="password" 
                 value={sysConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''}
                 onChange={(e) => setSysConfig({...sysConfig, NEXT_PUBLIC_SUPABASE_ANON_KEY: e.target.value})}
-                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-white/[0.035] p-3 font-mono text-[10px] text-vp-text outline-none transition-colors focus:border-vp-accent/50"
+                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-accent/[0.035] p-3 font-mono text-[10px] text-vp-text outline-none transition-colors focus:border-vp-accent/50"
               />
             </div>
           </div>
@@ -171,7 +171,7 @@ export const SystemTab = ({
                 }}
                 placeholder={t('Enter new master password')}
                 autoComplete="new-password"
-                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-white/[0.035] p-3 pr-10 font-mono text-[10px] text-vp-text outline-none transition-colors focus:border-vp-accent/50"
+                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-accent/[0.035] p-3 pr-10 font-mono text-[10px] text-vp-text outline-none transition-colors focus:border-vp-accent/50"
               />
               <button
                 type="button"
@@ -197,7 +197,7 @@ export const SystemTab = ({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Export */}
-              <div className="space-y-3 rounded-lg border border-vp-border bg-white/[0.01] p-4 flex flex-col justify-between">
+              <div className="space-y-3 rounded-lg border border-vp-border bg-vp-accent/[0.01] p-4 flex flex-col justify-between">
                 <div>
                   <h5 className="text-[10px] font-mono uppercase tracking-wider text-vp-text/80 font-bold mb-3">{t('Export Configuration')}</h5>
                   <div className="space-y-2 mb-3">
@@ -210,7 +210,7 @@ export const SystemTab = ({
                         onChange={(e) => setExportPassword(e.target.value)}
                         placeholder={t('Enter encryption password')}
                         autoComplete="new-password"
-                        className="w-full rounded border border-vp-border bg-white/[0.02] p-2 pr-8 font-mono text-[9px] text-vp-text outline-none"
+                        className="w-full rounded border border-vp-border bg-vp-accent/[0.02] p-2 pr-8 font-mono text-[9px] text-vp-text outline-none"
                       />
                       <button
                         type="button"
@@ -256,7 +256,7 @@ export const SystemTab = ({
               </div>
 
               {/* Import */}
-              <div className="space-y-3 rounded-lg border border-vp-border bg-white/[0.01] p-4">
+              <div className="space-y-3 rounded-lg border border-vp-border bg-vp-accent/[0.01] p-4">
                 <h5 className="text-[10px] font-mono uppercase tracking-wider text-vp-text/80 font-bold mb-3">{t('Import Configuration')}</h5>
                 <div className="space-y-2">
                   <label className="vp-label text-[9px]">{t('Paste encrypted configuration token')}</label>
@@ -265,7 +265,7 @@ export const SystemTab = ({
                     onChange={(e) => setImportToken(e.target.value)}
                     placeholder={t('Paste token here...')}
                     rows={2}
-                    className="w-full rounded border border-vp-border bg-white/[0.02] p-2 font-mono text-[9px] text-vp-text outline-none resize-none"
+                    className="w-full rounded border border-vp-border bg-vp-accent/[0.02] p-2 font-mono text-[9px] text-vp-text outline-none resize-none"
                   />
                 </div>
                 <div className="space-y-2">
@@ -278,7 +278,7 @@ export const SystemTab = ({
                       onChange={(e) => setImportPassword(e.target.value)}
                       placeholder={t('Enter decryption password')}
                       autoComplete="new-password"
-                      className="w-full rounded border border-vp-border bg-white/[0.02] p-2 pr-8 font-mono text-[9px] text-vp-text outline-none"
+                      className="w-full rounded border border-vp-border bg-vp-accent/[0.02] p-2 pr-8 font-mono text-[9px] text-vp-text outline-none"
                     />
                     <button
                       type="button"
@@ -299,7 +299,7 @@ export const SystemTab = ({
                       onChange={(e) => setImportMasterPassword(e.target.value)}
                       placeholder={t('Enter device master password')}
                       autoComplete="current-password"
-                      className="w-full rounded border border-vp-border bg-white/[0.02] p-2 pr-8 font-mono text-[9px] text-vp-text outline-none"
+                      className="w-full rounded border border-vp-border bg-vp-accent/[0.02] p-2 pr-8 font-mono text-[9px] text-vp-text outline-none"
                     />
                     <button
                       type="button"

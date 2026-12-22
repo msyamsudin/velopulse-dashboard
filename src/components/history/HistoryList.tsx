@@ -116,7 +116,7 @@ export const HistoryList = ({
                   className={`group flex h-full cursor-pointer flex-col rounded-lg border p-4 transition-colors ${
                     isSelected
                       ? 'border-vp-accent bg-vp-accent/10 shadow-[0_0_18px_rgba(53,240,189,0.12)]'
-                      : 'border-vp-border bg-white/[0.025] hover:border-vp-accent/35 hover:bg-white/[0.04]'
+                      : 'border-vp-border bg-vp-accent/[0.025] hover:border-vp-accent/35 hover:bg-vp-accent/[0.04]'
                   }`}
                 >
                   <div className="flex justify-between items-start mb-4">
@@ -125,7 +125,7 @@ export const HistoryList = ({
                         <div className={`w-4.5 h-4.5 rounded flex items-center justify-center transition-all border ${
                           isSelected
                             ? 'bg-vp-accent border-vp-accent text-vp-bg'
-                            : 'border-vp-muted/40 bg-black/30 group-hover:border-vp-accent/50'
+                            : 'border-vp-muted/40 bg-vp-bg/30 group-hover:border-vp-accent/50'
                         }`}>
                           {isSelected && (
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3">
@@ -174,7 +174,7 @@ export const HistoryList = ({
                           }}
                           aria-label={t('Delete workout session')}
                           title={t('Delete workout session')}
-                          className="vp-focus-ring flex h-6 w-6 items-center justify-center rounded border border-vp-danger/25 bg-vp-danger/5 text-vp-danger/70 transition-colors hover:border-vp-danger/60 hover:bg-vp-danger hover:text-white"
+                          className="vp-focus-ring flex h-6 w-6 items-center justify-center rounded border border-vp-danger/25 bg-vp-danger/5 text-vp-danger/70 transition-colors hover:border-vp-danger/60 hover:bg-vp-danger hover:text-vp-text"
                         >
                           <Trash2 size={10} />
                         </button>
@@ -187,12 +187,12 @@ export const HistoryList = ({
                       ) : session.synced_to_supabase ? (
                         <span
                           title={t('Supabase synced')}
-                          className="h-2 w-2 rounded-full bg-emerald-400"
+                          className="h-2 w-2 rounded-full bg-vp-positive"
                         />
                       ) : (
                         <span
                           title={t('pending sync')}
-                          className="h-2 w-2 rounded-full bg-yellow-300"
+                          className="h-2 w-2 rounded-full bg-vp-warning"
                         />
                       )}
                     </div>

@@ -1,0 +1,62 @@
+/*
+ * Satu sumber tema VeloPulse — "Tenang Hitam".
+ * Seluruh warna UI, chart, canvas, dan ekspor membaca token di berkas ini.
+ * Cukup ubah nilai di sini, maka semua permukaan aplikasi ikut menyesuaikan.
+ */
+@theme {
+  /* Tipografi */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Permukaan & garis */
+  --color-vp-bg: #030304;
+  --color-vp-surface: #09090b;
+  --color-vp-surface-raised: #0e0e11;
+  --color-vp-surface-high: #151518;
+  --color-vp-border: rgba(255, 255, 255, 0.075);
+  --color-vp-border-strong: rgba(255, 255, 255, 0.14);
+  --color-vp-grid: rgba(255, 255, 255, 0.06);
+  --color-vp-overlay: rgba(0, 0, 0, 0.78);
+
+  /* Teks */
+  --color-vp-text: #f4f5f6;
+  --color-vp-muted: #8c9298;
+  --color-vp-dim: #5a6067;
+
+  /* Aksen & sinyal */
+  --color-vp-accent: #dfe4e5;
+  --color-vp-accent-strong: #f8f9f9;
+  --color-vp-positive: #c6cdcd;
+  --color-vp-positive-deep: #5c6466;
+  --color-vp-danger: #ff7c6b;
+  --color-vp-warning: #f7c95b;
+  --color-vp-info: #7fb9ff;
+  --color-vp-violet: #b6a5ff;
+
+  /* Warna metrik */
+  --color-vp-hr: #ff7c6b;
+  --color-vp-power: #f7c95b;
+  --color-vp-cadence: #c6cdcd;
+  --color-vp-speed: #7fb9ff;
+  --color-vp-distance: #b6a5ff;
+  --color-vp-calories: #ffa69a;
+  --color-vp-resistance: #ffb36b;
+
+  /* Zona beban (power/HR) — tanpa hijau */
+  --color-vp-zone-1: #7c93ff;
+  --color-vp-zone-2: #79b8ff;
+  --color-vp-zone-3: #b9c1cc;
+  --color-vp-zone-4: #f7c95b;
+  --color-vp-zone-5: #ff6b5c;
+  --color-vp-zone-6: #b6a5ff;
+  --color-vp-zone-7: #dfe4e5;
+
+  /* Alias lama hw-* → token vp-* agar tidak ada palet kedua */
+  --color-hw-bg: var(--color-vp-bg);
+  --color-hw-card: var(--color-vp-surface);
+  --color-hw-accent: var(--color-vp-accent);
+  --color-hw-text: var(--color-vp-text);
+  --color-hw-muted: var(--color-vp-muted);
+  --color-hw-border: var(--color-vp-border);
+  --color-hw-danger: var(--color-vp-danger);
+}

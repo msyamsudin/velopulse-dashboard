@@ -106,7 +106,7 @@ export const HistorySummary = ({
           rangeLabel={rangeLabel}
           headline={t('No sessions in this range')}
         />
-        <div className="rounded-xl border border-dashed border-white/12 px-4 py-10 text-center">
+        <div className="rounded-xl border border-dashed border-vp-text/12 px-4 py-10 text-center">
           <div className="text-[10px] font-mono uppercase tracking-widest text-hw-muted">
             {t('Try a wider range or record a workout')}
           </div>
@@ -165,11 +165,11 @@ export const HistorySummary = ({
       <IntensityDistribution intensity={intensity} />
 
       {summaryPeriod === 'daily' && weeklyDailyData.length > 0 && (
-        <details className="group rounded-xl border border-white/8 bg-white/[0.025] px-4 py-3">
+        <details className="group rounded-xl border border-vp-text/8 bg-vp-accent/[0.025] px-4 py-3">
           <summary className="vp-focus-ring flex cursor-pointer list-none items-center gap-2 text-[9px] font-mono uppercase tracking-[0.2em] text-hw-muted">
             <ChevronRight size={12} className="transition-transform group-open:rotate-90" />
             {t('Consistency Map')}
-            <span className="tracking-[0.12em] text-white/25">
+            <span className="tracking-[0.12em] text-vp-text/25">
               {t('Daily activity pattern for the selected range')}
             </span>
           </summary>

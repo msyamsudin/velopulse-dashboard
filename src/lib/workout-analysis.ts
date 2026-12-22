@@ -59,11 +59,11 @@ export const getWorkoutQuality = (session: WorkoutSession, maxHr: number) => {
   const ratio = avgHr > 0 ? avgHr / safeMax : 0;
   const avgPower = session?.stats?.avgPower || 0;
 
-  if (ratio >= 0.9) return { label: 'Peak', color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/25' };
-  if (ratio >= 0.8) return { label: 'Hard', color: 'text-orange-400', bg: 'bg-orange-500/10 border-orange-500/25' };
-  if (ratio >= 0.7 || avgPower >= 180) return { label: 'Tempo', color: 'text-yellow-300', bg: 'bg-yellow-400/10 border-yellow-400/25' };
-  if (ratio >= 0.6 || avgPower >= 100) return { label: 'Endurance', color: 'text-green-400', bg: 'bg-green-400/10 border-green-400/25' };
-  return { label: 'Easy', color: 'text-blue-300', bg: 'bg-blue-400/10 border-blue-400/25' };
+  if (ratio >= 0.9) return { label: 'Peak', color: 'text-vp-danger', bg: 'bg-vp-danger/10 border-vp-danger/25' };
+  if (ratio >= 0.8) return { label: 'Hard', color: 'text-vp-warning', bg: 'bg-vp-warning/10 border-vp-warning/25' };
+  if (ratio >= 0.7 || avgPower >= 180) return { label: 'Tempo', color: 'text-vp-warning', bg: 'bg-vp-warning/10 border-vp-warning/25' };
+  if (ratio >= 0.6 || avgPower >= 100) return { label: 'Endurance', color: 'text-vp-positive', bg: 'bg-vp-positive/10 border-vp-positive/25' };
+  return { label: 'Easy', color: 'text-vp-info', bg: 'bg-vp-info/10 border-vp-info/25' };
 };
 
 /** Coarse session-type buckets used by the Summary's zone mix. */
@@ -147,9 +147,9 @@ const formatDelta = (value: number, unit: string, decimals = 0) => {
 };
 
 const getToneClasses = (tone: TrainingInsight['tone']) => {
-  if (tone === 'good') return 'border-green-400/20 bg-green-400/5 text-green-300';
-  if (tone === 'watch') return 'border-yellow-400/20 bg-yellow-400/5 text-yellow-200';
-  return 'border-hw-border bg-white/[0.03] text-white/70';
+  if (tone === 'good') return 'border-vp-positive/20 bg-vp-positive/5 text-vp-positive';
+  if (tone === 'watch') return 'border-vp-warning/20 bg-vp-warning/5 text-vp-warning';
+  return 'border-hw-border bg-vp-accent/[0.03] text-vp-text/70';
 };
 
 export const getInsightToneClasses = getToneClasses;

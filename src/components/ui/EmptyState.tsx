@@ -19,9 +19,9 @@ export function EmptyState({
   className = '',
 }: EmptyStateProps) {
   return (
-    <div className={`flex min-h-36 items-center justify-center rounded-lg border border-dashed border-vp-border bg-white/[0.02] p-6 text-center ${className}`}>
+    <div className={`flex min-h-36 items-center justify-center rounded-lg border border-dashed border-vp-border bg-vp-accent/[0.02] p-6 text-center ${className}`}>
       <div className="max-w-sm">
-        <div className={`mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-vp-border bg-white/[0.04] text-vp-muted ${pulse ? 'animate-pulse' : ''}`}>
+        <div className={`mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-vp-border bg-vp-accent/[0.04] text-vp-muted ${pulse ? 'animate-pulse' : ''}`}>
           {icon}
         </div>
         <div className="text-sm font-semibold text-vp-text">{title}</div>

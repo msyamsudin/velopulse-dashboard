@@ -25,7 +25,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`inline-flex rounded-lg border border-vp-border bg-white/[0.03] p-1 ${className}`}
+      className={`inline-flex rounded-lg border border-vp-border bg-vp-accent/[0.03] p-1 ${className}`}
     >
       {options.map(option => {
         const selected = option.value === value;
@@ -41,7 +41,7 @@ export function SegmentedControl<T extends string>({
             className={`vp-focus-ring rounded-md px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.14em] transition-colors disabled:pointer-events-none disabled:opacity-35 ${
               selected
                 ? 'bg-vp-accent text-vp-bg'
-                : 'text-vp-muted hover:bg-white/[0.04] hover:text-vp-text'
+                : 'text-vp-muted hover:bg-vp-accent/[0.04] hover:text-vp-text'
             }`}
           >
             {option.label}

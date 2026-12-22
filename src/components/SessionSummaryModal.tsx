@@ -192,7 +192,7 @@ export const SessionSummaryModal = ({
             <ResultMetric icon={<ChevronRight size={15} />} label={t('Distance')} value={`${(snapshot.distance / 1000).toFixed(2)} KM`} tone="text-vp-distance" />
             <ResultMetric icon={<Zap size={15} />} label={t('Calories')} value={`${snapshot.calories} KCAL`} tone="text-vp-calories" />
             <ResultMetric icon={<Heart size={15} />} label={t('Avg HR')} value={`${snapshot.stats.avgHr} BPM`} tone="text-vp-hr" />
-            <ResultMetric icon={<Activity size={15} />} label={t('TRIMP')} value={`${trimp.score} pts`} subValue={t(trimp.label)} tone="text-purple-300" />
+            <ResultMetric icon={<Activity size={15} />} label={t('TRIMP')} value={`${trimp.score} pts`} subValue={t(trimp.label)} tone="text-vp-violet" />
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -262,12 +262,12 @@ export const SessionSummaryModal = ({
                           <span className="h-1 w-1 rounded-full bg-vp-muted/40" />
                         )}
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-vp-accent/10">
                         <motion.div
                           initial={false}
                           animate={{
                             width: isCompleted || isActive ? '100%' : '0%',
-                            backgroundColor: isCompleted || isActive ? '#35f0bd' : 'rgba(255,255,255,0.04)'
+                            backgroundColor: isCompleted || isActive ? 'var(--color-vp-accent)' : 'var(--color-vp-grid)'
                           }}
                           transition={{ ease: 'easeOut', duration: 0.3 }}
                           className={[
@@ -291,7 +291,7 @@ export const SessionSummaryModal = ({
           {/* Subjective effort: the only load signal a sensor cannot measure,
               and the input that lets the app compare perception with the
               recorded heart-rate load after the fact. */}
-          <div className="rounded-lg border border-vp-border bg-white/[0.025] p-4">
+          <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="vp-label">{t('Subjective effort')}</div>
               <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-vp-muted">
@@ -366,7 +366,7 @@ export const SessionSummaryModal = ({
 };
 
 const ResultMetric = ({ icon, label, value, tone, subValue }: ResultMetricProps) => (
-  <div className="rounded-lg border border-vp-border bg-white/[0.025] p-4">
+  <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] p-4">
     <div className="mb-3 flex items-center justify-between gap-3">
       <div className="vp-label">{label}</div>
       <div className={tone}>{icon}</div>
@@ -383,7 +383,7 @@ const ResultMetric = ({ icon, label, value, tone, subValue }: ResultMetricProps)
 );
 
 const DetailMetric = ({ label, value, subValue, tone }: DetailMetricProps) => (
-  <div className="rounded-lg border border-vp-border bg-white/[0.025] p-4">
+  <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] p-4">
     <div className="vp-label">{label}</div>
     <div className={`mt-2 font-mono text-2xl font-black tracking-normal tabular-nums ${tone}`}>
       {value}

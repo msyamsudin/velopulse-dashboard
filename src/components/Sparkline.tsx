@@ -11,7 +11,7 @@ interface SparklineProps {
  * stretches to the container width; the stroke keeps a constant thickness
  * via non-scaling-stroke.
  */
-export const Sparkline = ({ data, color = '#35f0bd', height = 24, className = '' }: SparklineProps) => {
+export const Sparkline = ({ data, color = 'var(--color-vp-accent)', height = 24, className = '' }: SparklineProps) => {
   if (data.length < 2) return null;
 
   const min = Math.min(...data);

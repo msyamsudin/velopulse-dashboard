@@ -13,7 +13,7 @@ interface StatusPillProps {
 }
 
 const toneClass: Record<StatusTone, string> = {
-  neutral: 'border-vp-border bg-white/[0.03] text-vp-muted',
+  neutral: 'border-vp-border bg-vp-accent/[0.03] text-vp-muted',
   ready: 'border-vp-accent/30 bg-vp-accent/8 text-vp-accent',
   warning: 'border-vp-warning/35 bg-vp-warning/10 text-vp-warning',
   danger: 'border-vp-danger/35 bg-vp-danger/10 text-vp-danger',

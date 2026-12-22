@@ -68,11 +68,11 @@ const sampleHistoryForChart = (data: HistoryData[]): ChartPoint[] => {
 
 const DeltaPill = ({ delta, unit = '', decimals = 0 }: { delta: ReturnType<typeof getMetricDelta>; unit?: string; decimals?: number }) => {
   const { t } = useI18n();
-  if (!delta) return <span className="text-[9px] font-mono uppercase text-white/30">{t('No baseline')}</span>;
-  if (delta.direction === 'flat') return <span className="text-[9px] font-mono uppercase text-white/35">{t('No change')}</span>;
+  if (!delta) return <span className="text-[9px] font-mono uppercase text-vp-text/30">{t('No baseline')}</span>;
+  if (delta.direction === 'flat') return <span className="text-[9px] font-mono uppercase text-vp-text/35">{t('No change')}</span>;
 
   const sign = delta.direction === 'up' ? '+' : '';
-  const color = delta.direction === 'up' ? 'text-green-400' : 'text-red-400';
+  const color = delta.direction === 'up' ? 'text-vp-positive' : 'text-vp-danger';
 
   return (
     <span className={`text-[9px] font-mono uppercase tracking-widest ${color}`}>
@@ -108,19 +108,19 @@ const OutcomeCard = ({
       </div>
       <DeltaPill delta={delta ?? null} unit={deltaUnit ?? (unit ? ` ${unit}` : '')} decimals={decimals} />
     </div>
-    <div className="text-2xl font-bold text-white tabular-nums">
+    <div className="text-2xl font-bold text-vp-text tabular-nums">
       {value} {unit && <span className="text-xs font-normal opacity-40">{unit}</span>}
     </div>
   </div>
 );
 
 const MiniMetric = ({ label, value, unit, icon, colorClass }: { label: string; value: string | number; unit: string; icon: ReactNode; colorClass: string }) => (
-  <div className="rounded-lg border border-white/8 bg-black/20 p-3">
+  <div className="rounded-lg border border-vp-text/8 bg-vp-bg/20 p-3">
     <div className="mb-2 flex items-center gap-2 text-[9px] font-mono uppercase tracking-widest text-hw-muted">
       <span className={colorClass}>{icon}</span>
       {label}
     </div>
-    <div className="text-lg font-bold text-white tabular-nums">
+    <div className="text-lg font-bold text-vp-text tabular-nums">
       {value} <span className="text-[10px] font-normal opacity-40">{unit}</span>
     </div>
   </div>
@@ -201,7 +201,7 @@ export const HistoryDetail = ({
           <div className="flex items-center gap-4">
             <button
               onClick={onBack}
-              className="p-3 rounded-full bg-hw-muted/10 border border-white/10 hover:bg-hw-accent hover:text-hw-bg transition-all"
+              className="p-3 rounded-full bg-hw-muted/10 border border-vp-text/10 hover:bg-hw-accent hover:text-hw-bg transition-all"
             >
               <ArrowLeft size={20} />
             </button>
@@ -227,12 +227,12 @@ export const HistoryDetail = ({
                     {t('Demo — local only')}
                   </span>
                 ) : session.synced_to_supabase ? (
-                  <span className="inline-flex items-center gap-1 rounded border border-emerald-400/20 bg-emerald-400/5 px-2.5 py-1 text-[9px] font-mono uppercase tracking-widest text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded border border-vp-positive/20 bg-vp-positive/5 px-2.5 py-1 text-[9px] font-mono uppercase tracking-widest text-vp-positive">
                     <Cloud size={10} />
                     {t('Supabase synced')}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded border border-yellow-400/25 bg-yellow-400/5 px-2.5 py-1 text-[9px] font-mono uppercase tracking-widest text-yellow-300">
+                  <span className="inline-flex items-center gap-1 rounded border border-vp-warning/25 bg-vp-warning/5 px-2.5 py-1 text-[9px] font-mono uppercase tracking-widest text-vp-warning">
                     <CloudOff size={10} />
                     {t('Supabase pending')}
                   </span>
@@ -255,7 +255,7 @@ export const HistoryDetail = ({
           <div className="flex flex-wrap gap-3">
             <button
               onClick={() => setIsShareModalOpen(true)}
-              className="px-4 py-2 rounded border border-cyan-400/40 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20 font-mono text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 shadow-[0_0_12px_rgba(0,240,255,0.15)]"
+              className="px-4 py-2 rounded border border-vp-info/40 bg-vp-info/10 text-vp-info hover:bg-vp-info/20 font-mono text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 shadow-[0_0_12px_rgba(0,240,255,0.15)]"
               title={t('Generate visual card for Instagram, X, or WhatsApp')}
             >
               <Share2 size={12} />
@@ -272,7 +272,7 @@ export const HistoryDetail = ({
             {onDeleteSession && (
               <button
                 onClick={() => onDeleteSession(session.id)}
-                className="px-4 py-2 rounded border border-red-400/30 text-red-400 hover:bg-red-500 hover:border-red-500 hover:text-white font-mono text-[10px] uppercase tracking-widest transition-all flex items-center gap-2"
+                className="px-4 py-2 rounded border border-vp-danger/30 text-vp-danger hover:bg-vp-danger hover:border-vp-danger hover:text-vp-text font-mono text-[10px] uppercase tracking-widest transition-all flex items-center gap-2"
               >
                 <Trash2 size={12} />
                 {t('Delete workout')}
@@ -280,7 +280,7 @@ export const HistoryDetail = ({
             )}
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded border border-hw-muted/30 text-hw-muted hover:border-hw-muted hover:text-white font-mono text-[10px] uppercase tracking-widest transition-all"
+              className="px-4 py-2 rounded border border-hw-muted/30 text-hw-muted hover:border-hw-muted hover:text-vp-text font-mono text-[10px] uppercase tracking-widest transition-all"
             >
               {t('Close Dashboard')}
             </button>
@@ -290,18 +290,18 @@ export const HistoryDetail = ({
         {/* Milestone & Personal Records Celebration Bar */}
         {achievements.hasAchievements && (
           <div className="max-w-7xl mx-auto w-full mb-6">
-            <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-amber-500/5 p-4 relative overflow-hidden shadow-lg">
+            <div className="rounded-2xl border border-vp-warning/30 bg-gradient-to-r from-vp-warning/15 via-vp-warning/10 to-vp-warning/5 p-4 relative overflow-hidden shadow-lg">
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-xl shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-vp-warning/20 border border-vp-warning/40 flex items-center justify-center text-vp-warning text-xl shrink-0">
                     {achievements.isCenturion ? '👑' : '🏆'}
                   </div>
                   <div>
-                    <div className="text-xs font-mono uppercase tracking-[0.2em] font-bold text-amber-300 flex items-center gap-2">
+                    <div className="text-xs font-mono uppercase tracking-[0.2em] font-bold text-vp-warning flex items-center gap-2">
                       <Sparkles size={14} />
                       {t(achievements.isCenturion ? 'Centurion Milestone Reached!' : 'Workout Achievements Unlocked!')}
                     </div>
-                    <div className="text-sm font-bold text-white mt-0.5">
+                    <div className="text-sm font-bold text-vp-text mt-0.5">
                       {t(achievements.isCenturion
                         ? 'Congratulations on completing your 100th recorded ride!'
                         : 'New personal records or milestone milestones logged in this session.')}
@@ -313,16 +313,16 @@ export const HistoryDetail = ({
                   {[...achievements.milestones, ...achievements.personalRecords].map(badge => (
                     <div
                       key={badge.id}
-                      className="px-3 py-1.5 rounded-lg bg-black/40 border border-amber-400/30 text-xs font-mono text-white flex items-center gap-2"
+                      className="px-3 py-1.5 rounded-lg bg-vp-bg/40 border border-vp-warning/30 text-xs font-mono text-vp-text flex items-center gap-2"
                     >
                       <span>{badge.icon}</span>
-                      <span className="font-bold text-amber-200">{badge.title}</span>
-                      <span className="text-white/40 text-[10px]">{badge.subtitle}</span>
+                      <span className="font-bold text-vp-warning">{badge.title}</span>
+                      <span className="text-vp-text/40 text-[10px]">{badge.subtitle}</span>
                     </div>
                   ))}
                   <button
                     onClick={() => setIsShareModalOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-mono font-bold text-xs uppercase tracking-wider hover:bg-amber-300 transition-colors flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-lg bg-vp-warning text-vp-bg font-mono font-bold text-xs uppercase tracking-wider hover:bg-vp-warning transition-colors flex items-center gap-1.5"
                   >
                     <Share2 size={12} />
                     {t('Share Trophy')}
@@ -339,7 +339,7 @@ export const HistoryDetail = ({
             label={t('Duration')}
             value={formatDuration(currentOutcome.duration)}
             icon={<Timer size={13} />}
-            colorClass="text-blue-400"
+            colorClass="text-vp-info"
             delta={getMetricDelta(currentOutcome.duration / 60, previousOutcome ? previousOutcome.duration / 60 : undefined)}
             deltaUnit=" min"
           />
@@ -348,7 +348,7 @@ export const HistoryDetail = ({
             value={currentOutcome.distanceKm.toFixed(2)}
             unit="km"
             icon={<Route size={13} />}
-            colorClass="text-blue-400"
+            colorClass="text-vp-info"
             delta={getMetricDelta(currentOutcome.distanceKm, previousOutcome?.distanceKm)}
             decimals={2}
           />
@@ -357,7 +357,7 @@ export const HistoryDetail = ({
             value={currentOutcome.calories}
             unit="kcal"
             icon={<Flame size={13} />}
-            colorClass="text-pink-400"
+            colorClass="text-vp-violet"
             delta={getMetricDelta(currentOutcome.calories, previousOutcome?.calories)}
           />
           <OutcomeCard
@@ -365,7 +365,7 @@ export const HistoryDetail = ({
             value={session.stats.avgPower}
             unit="w"
             icon={<Zap size={13} />}
-            colorClass="text-yellow-400"
+            colorClass="text-vp-warning"
             delta={getMetricDelta(session.stats.avgPower, previousSession?.stats?.avgPower)}
           />
         </div>
@@ -373,15 +373,15 @@ export const HistoryDetail = ({
         <div className="flex flex-col gap-6">
           {autoInsights.length > 0 && (
             <div className="hardware-card border-hw-muted/20 p-4">
-              <div className="mb-4 border-b border-white/5 pb-3">
+              <div className="mb-4 border-b border-vp-text/5 pb-3">
                 <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-hw-muted">{t('Automatic Insights')}</div>
-                <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-white/45 mt-1">{t('Session interpretation from current telemetry')}</div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-vp-text/45 mt-1">{t('Session interpretation from current telemetry')}</div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {autoInsights.map(insight => (
                   <div key={`${insight.title}-${insight.body}`} className={`rounded-xl border px-4 py-3 ${getInsightToneClasses(insight.tone)}`}>
                     <div className="text-[9px] font-mono uppercase tracking-[0.18em]">{insight.title}</div>
-                    <div className="mt-2 text-[11px] leading-relaxed text-white/65">{insight.body}</div>
+                    <div className="mt-2 text-[11px] leading-relaxed text-vp-text/65">{insight.body}</div>
                   </div>
                 ))}
               </div>
@@ -389,58 +389,58 @@ export const HistoryDetail = ({
           )}
 
           <div className="hardware-card border-hw-muted/20 p-4">
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/5 pb-3">
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-vp-text/5 pb-3">
               <div>
                 <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-hw-muted">{t('Performance')}</div>
-                <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-white/45">{t('Secondary metrics and session load')}</div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-vp-text/45">{t('Secondary metrics and session load')}</div>
               </div>
               <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-hw-accent">{zoneInsight}</div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <MiniMetric label={t('Avg HR')} value={session.stats.avgHr} unit="bpm" icon={<Heart size={11} />} colorClass="text-red-500" />
+              <MiniMetric label={t('Avg HR')} value={session.stats.avgHr} unit="bpm" icon={<Heart size={11} />} colorClass="text-vp-danger" />
               <MiniMetric label={t('Cadence')} value={session.stats.avgCadence} unit="rpm" icon={<Bike size={11} />} colorClass="text-hw-accent" />
-              <MiniMetric label={t('Speed')} value={fullStats.avgSpeed} unit="km/h" icon={<Activity size={11} />} colorClass="text-blue-400" />
-              <MiniMetric label={t('TRIMP Load')} value={fullStats.trainingLoad.score} unit={t(fullStats.trainingLoad.label)} icon={<Activity size={11} />} colorClass="text-purple-300" />
+              <MiniMetric label={t('Speed')} value={fullStats.avgSpeed} unit="km/h" icon={<Activity size={11} />} colorClass="text-vp-info" />
+              <MiniMetric label={t('TRIMP Load')} value={fullStats.trainingLoad.score} unit={t(fullStats.trainingLoad.label)} icon={<Activity size={11} />} colorClass="text-vp-violet" />
             </div>
 
             {sessionWkg !== null && sessionWeight !== null && (
-              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-white/5 pt-3 text-[10px] font-mono uppercase tracking-[0.12em] text-white/45">
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-vp-text/5 pt-3 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-text/45">
                 <span>
-                  {t('Avg W/kg')} <b className="text-white/85 tabular-nums">{sessionWkg.toFixed(2)}</b>
+                  {t('Avg W/kg')} <b className="text-vp-text/85 tabular-nums">{sessionWkg.toFixed(2)}</b>
                 </span>
-                <span className="text-white/25">{t('at {weight} kg', { weight: sessionWeight })}</span>
+                <span className="text-vp-text/25">{t('at {weight} kg', { weight: sessionWeight })}</span>
               </div>
             )}
 
             {session.stats.testType === 'ftp' && typeof session.stats.ftpTestWatts === 'number' && (
-              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-vp-power/20 pt-3 text-[10px] font-mono uppercase tracking-[0.12em] text-white/45">
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-vp-power/20 pt-3 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-text/45">
                 <span>
                   {t('Measured FTP')} <b className="text-vp-power tabular-nums">{session.stats.ftpTestWatts} W</b>
                 </span>
                 {session.stats.ftpTestDevice && (
-                  <span className="truncate text-white/25">{session.stats.ftpTestDevice}</span>
+                  <span className="truncate text-vp-text/25">{session.stats.ftpTestDevice}</span>
                 )}
-                <span className="text-white/25">{t('95% of the 20-minute average power')}</span>
+                <span className="text-vp-text/25">{t('95% of the 20-minute average power')}</span>
               </div>
             )}
           </div>
 
           {hrrScore !== null && (
-            <div className="hardware-card border-emerald-400/20 bg-emerald-400/5 p-4">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-emerald-400/10 pb-3">
+            <div className="hardware-card border-vp-positive/20 bg-vp-positive/5 p-4">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-vp-positive/10 pb-3">
                 <div>
-                  <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-emerald-300">{t('Heart Rate Recovery')}</div>
-                  <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-white/45 mt-1">{t('2 minute post-ride recovery score')}</div>
+                  <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-vp-positive">{t('Heart Rate Recovery')}</div>
+                  <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-vp-text/45 mt-1">{t('2 minute post-ride recovery score')}</div>
                 </div>
-                <Heart size={16} className="text-emerald-300" fill="currentColor" />
+                <Heart size={16} className="text-vp-positive" fill="currentColor" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <MiniMetric label={t('HRR Score')} value={hrrScore} unit="bpm" icon={<Heart size={11} />} colorClass="text-emerald-300" />
-                <div className="md:col-span-2 rounded-lg border border-emerald-400/15 bg-black/20 p-3">
+                <MiniMetric label={t('HRR Score')} value={hrrScore} unit="bpm" icon={<Heart size={11} />} colorClass="text-vp-positive" />
+                <div className="md:col-span-2 rounded-lg border border-vp-positive/15 bg-vp-bg/20 p-3">
                   <div className="mb-2 text-[9px] font-mono uppercase tracking-widest text-hw-muted">{t('Classification')}</div>
-                  <div className="text-lg font-bold uppercase tracking-wide text-emerald-300">{hrrClassification}</div>
-                  <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.12em] text-white/40">
+                  <div className="text-lg font-bold uppercase tracking-wide text-vp-positive">{hrrClassification}</div>
+                  <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-text/40">
                     {t('Saved with this workout session')}
                   </div>
                 </div>
@@ -449,15 +449,15 @@ export const HistoryDetail = ({
           )}
 
           {(session.stats?.hrvRmssd !== undefined || session.stats?.hrvReadiness !== undefined) && (
-            <div className="hardware-card border-cyan-400/20 bg-cyan-400/5 p-4">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-cyan-400/10 pb-3">
+            <div className="hardware-card border-vp-info/20 bg-vp-info/5 p-4">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-vp-info/10 pb-3">
                 <div>
-                  <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-cyan-300">{t('HRV at ride start')}</div>
-                  <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.12em] text-white/45">
+                  <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-vp-info">{t('HRV at ride start')}</div>
+                  <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.12em] text-vp-text/45">
                     {t('Readiness recorded before the session')}
                   </div>
                 </div>
-                <Activity size={16} className="text-cyan-300" />
+                <Activity size={16} className="text-vp-info" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <MiniMetric
@@ -465,14 +465,14 @@ export const HistoryDetail = ({
                   value={session.stats?.hrvRmssd ?? '--'}
                   unit="ms"
                   icon={<Activity size={11} />}
-                  colorClass="text-cyan-300"
+                  colorClass="text-vp-info"
                 />
-                <div className="md:col-span-2 rounded-lg border border-cyan-400/15 bg-black/20 p-3">
+                <div className="md:col-span-2 rounded-lg border border-vp-info/15 bg-vp-bg/20 p-3">
                   <div className="mb-2 text-[9px] font-mono uppercase tracking-widest text-hw-muted">{t('Readiness')}</div>
-                  <div className="text-lg font-bold uppercase tracking-wide text-cyan-300">
+                  <div className="text-lg font-bold uppercase tracking-wide text-vp-info">
                     {hrvReadiness ? t(hrvReadiness) : t('Not classified')}
                   </div>
-                  <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.12em] text-white/40">
+                  <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-text/40">
                     {t('Saved with this workout session')}
                   </div>
                 </div>
@@ -481,28 +481,28 @@ export const HistoryDetail = ({
           )}
 
           {rpeLoad !== null && (
-            <div className="hardware-card border-purple-400/20 bg-purple-400/5 p-4">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-purple-400/10 pb-3">
+            <div className="hardware-card border-vp-violet/20 bg-vp-violet/5 p-4">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-vp-violet/10 pb-3">
                 <div>
-                  <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-purple-300">{t('Perceived effort')}</div>
-                  <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.12em] text-white/45">
+                  <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-vp-violet">{t('Perceived effort')}</div>
+                  <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.12em] text-vp-text/45">
                     {t('Subjective effort compared with the recorded load')}
                   </div>
                 </div>
-                <Activity size={16} className="text-purple-300" />
+                <Activity size={16} className="text-vp-violet" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <MiniMetric label={t('RPE')} value={rpeScore ?? '--'} unit="/10" icon={<Activity size={11} />} colorClass="text-purple-300" />
-                <MiniMetric label={t('sRPE')} value={rpeLoad} unit="AU" icon={<Activity size={11} />} colorClass="text-purple-300" />
-                <div className="rounded-lg border border-purple-400/15 bg-black/20 p-3">
+                <MiniMetric label={t('RPE')} value={rpeScore ?? '--'} unit="/10" icon={<Activity size={11} />} colorClass="text-vp-violet" />
+                <MiniMetric label={t('sRPE')} value={rpeLoad} unit="AU" icon={<Activity size={11} />} colorClass="text-vp-violet" />
+                <div className="rounded-lg border border-vp-violet/15 bg-vp-bg/20 p-3">
                   <div className="mb-2 text-[9px] font-mono uppercase tracking-widest text-hw-muted">{t('Vs recorded load')}</div>
-                  <div className="text-sm font-bold uppercase tracking-wide text-purple-300">
+                  <div className="text-sm font-bold uppercase tracking-wide text-vp-violet">
                     {effortComparison
                       ? t(EFFORT_AGREEMENT_KEYS[effortComparison.agreement])
                       : t('Not enough rated sessions yet')}
                   </div>
                   {effortComparison && (
-                    <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.12em] text-white/40">
+                    <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-text/40">
                       {t('Perceived rank {perceived}% vs recorded {recorded}%', {
                         perceived: Math.round(effortComparison.rpePercentile * 100),
                         recorded: Math.round(effortComparison.trimpPercentile * 100),
@@ -515,13 +515,13 @@ export const HistoryDetail = ({
           )}
 
           <div className="hardware-card border-hw-muted/20 p-4">
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/5 pb-3">
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-vp-text/5 pb-3">
               <div className="text-[10px] text-hw-muted uppercase font-mono flex items-center gap-2">
                 <Activity size={10} className="text-hw-accent" /> {t('Heart Rate Zones')}
               </div>
               <button
                 onClick={() => setShowZoneBpm(!showZoneBpm)}
-                className="text-[8px] font-mono text-hw-accent hover:text-white transition-colors uppercase tracking-widest border border-hw-accent/30 px-2 py-1 rounded"
+                className="text-[8px] font-mono text-hw-accent hover:text-vp-text transition-colors uppercase tracking-widest border border-hw-accent/30 px-2 py-1 rounded"
               >
                 {t(showZoneBpm ? 'Hide BPM' : 'Show BPM')}
               </button>
@@ -533,13 +533,13 @@ export const HistoryDetail = ({
                     <span className={`uppercase ${zone.color}`}>{zone.label}</span>
                     {showZoneBpm && <span className="text-[8px] text-hw-muted mt-0.5">{zone.range} BPM</span>}
                   </div>
-                  <div className="flex-1 h-1.5 bg-white/5 rounded-full mx-4 overflow-hidden">
+                  <div className="flex-1 h-1.5 bg-vp-accent/5 rounded-full mx-4 overflow-hidden">
                     <div
                       className={`h-full bg-current ${zone.color.replace('text-', 'bg-')}`}
                       style={{ width: `${zone.percent}%` }}
                     />
                   </div>
-                  <span className="text-white w-12 text-right">{zone.time}</span>
+                  <span className="text-vp-text w-12 text-right">{zone.time}</span>
                   <span className="text-hw-muted w-10 text-right opacity-50">{zone.percent}%</span>
                 </div>
               ))}
@@ -564,7 +564,7 @@ export const HistoryDetail = ({
                 }}
               />
             ) : (
-              <div className="h-[420px] w-full bg-black/20 rounded-xl flex items-center justify-center border border-white/5">
+              <div className="h-[420px] w-full bg-vp-bg/20 rounded-xl flex items-center justify-center border border-vp-text/5">
                 <div className="flex flex-col items-center gap-3">
                   <div className="w-8 h-8 border-2 border-hw-accent border-t-transparent rounded-full animate-spin" />
                   <span className="text-[10px] font-mono text-hw-muted uppercase tracking-widest">{t('Generating Telemetry...')}</span>

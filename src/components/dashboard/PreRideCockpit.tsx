@@ -117,7 +117,7 @@ const ReadinessRow = ({
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className={`vp-focus-ring w-full rounded-lg text-left transition-colors hover:bg-white/[0.03] disabled:cursor-default disabled:hover:bg-transparent ${rowClass}`}
+      className={`vp-focus-ring w-full rounded-lg text-left transition-colors hover:bg-vp-accent/[0.03] disabled:cursor-default disabled:hover:bg-transparent ${rowClass}`}
     >
       {content}
     </button>
@@ -222,7 +222,7 @@ export const PreRideCockpit = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 rounded-lg border border-vp-border bg-white/[0.025] p-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-vp-border bg-vp-accent/[0.025] p-3 lg:grid-cols-4">
               <SummaryMetric label="FTP" value={`${userProfile.ftp || '--'} W`} tone="text-vp-power" />
               <SummaryMetric label={t('Max HR')} value={`${userProfile.maxHr || '--'} BPM`} tone="text-vp-hr" />
               <SummaryMetric

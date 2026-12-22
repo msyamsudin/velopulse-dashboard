@@ -45,7 +45,7 @@ export const CadenceGauge = ({ value, max, targetMax = 120 }: CadenceGaugeProps)
             initial={{ strokeDashoffset: circumference }}
             animate={{ strokeDashoffset: circumference - progress }}
             transition={{ type: "spring", stiffness: 50, damping: 15 }}
-            className="text-hw-accent drop-shadow-[0_0_3px_rgba(0,255,10,0.5)]"
+            className="text-hw-accent drop-shadow-[0_0_3px_var(--color-vp-accent)]"
             strokeLinecap="round"
           />
         </svg>
@@ -59,7 +59,7 @@ export const CadenceGauge = ({ value, max, targetMax = 120 }: CadenceGaugeProps)
             transition={{ type: "spring", stiffness: 50, damping: 15 }}
           >
             <div
-              className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-px w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_5px_white] z-20 border border-hw-accent"
+              className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-px w-1.5 h-1.5 rounded-full bg-vp-accent shadow-[0_0_5px_var(--color-vp-accent-strong)] z-20 border border-hw-accent"
               style={{ marginTop: '2px' }}
             />
           </motion.div>
@@ -67,7 +67,7 @@ export const CadenceGauge = ({ value, max, targetMax = 120 }: CadenceGaugeProps)
 
         {/* RPM Label in center */}
         <div className="absolute flex flex-col items-center justify-center leading-none">
-          <span className="text-sm font-black text-white">{value}</span>
+          <span className="text-sm font-black text-vp-text">{value}</span>
           <span className="text-[8px] font-mono text-hw-muted uppercase opacity-50">RPM</span>
         </div>
       </div>
@@ -86,7 +86,7 @@ export const CadenceGauge = ({ value, max, targetMax = 120 }: CadenceGaugeProps)
           />
           {/* Current position dot */}
           <motion.div
-            className="absolute top-0 w-1 h-full bg-hw-accent shadow-[0_0_5px_#00ff0a]"
+            className="absolute top-0 w-1 h-full bg-hw-accent shadow-[0_0_5px_var(--color-vp-accent)]"
             animate={{ left: `${(displayValue / targetMax) * 100}%` }}
           />
         </div>

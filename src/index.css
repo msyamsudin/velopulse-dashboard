@@ -1,36 +1,5 @@
 @import "tailwindcss";
-
-@theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
-
-  --color-hw-bg: #060708;
-  --color-hw-card: rgba(13, 15, 17, 0.94);
-  --color-hw-accent: #35f0bd;
-  --color-hw-text: #ffffff;
-  --color-hw-muted: #7d8a91;
-  --color-hw-border: rgba(255, 255, 255, 0.08);
-
-  --color-vp-bg: #060708;
-  --color-vp-surface: #0d0f11;
-  --color-vp-surface-raised: #14171a;
-  --color-vp-border: rgba(255, 255, 255, 0.08);
-  --color-vp-border-strong: rgba(255, 255, 255, 0.14);
-  --color-vp-text: #f4f7f8;
-  --color-vp-muted: #89939b;
-  --color-vp-dim: #56616a;
-  --color-vp-accent: #35f0bd;
-  --color-vp-danger: #f05252;
-  --color-vp-warning: #f5c542;
-  --color-vp-info: #5da8ff;
-  --color-vp-hr: #f05252;
-  --color-vp-power: #f5c542;
-  --color-vp-cadence: #35f0bd;
-  --color-vp-speed: #5da8ff;
-  --color-vp-distance: #a98cff;
-  --color-vp-calories: #f472b6;
-  --color-vp-resistance: #fb923c;
-}
+@import "./theme.css";
 
 @layer base {
   body {
@@ -47,18 +16,18 @@
 @layer components {
 .hardware-card {
   @apply rounded-lg border border-hw-border p-6 transition-colors duration-200 relative overflow-hidden;
-  background: rgba(13, 15, 17, 0.94);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+  background: var(--color-vp-surface);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--color-vp-bg) 80%, transparent);
 }
 
 .hardware-card:hover {
-  @apply border-white/15;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  @apply border-vp-border-strong;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--color-vp-bg) 85%, transparent);
 }
 
 .stat-value {
   @apply font-mono text-5xl font-bold tracking-normal tabular-nums;
-  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.06));
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-vp-text) 8%, transparent));
 }
 
 .stat-label {
@@ -66,12 +35,12 @@
 }
 
 .glass-button {
-  @apply relative px-6 py-3 rounded-lg font-bold uppercase tracking-widest text-[10px] transition-colors duration-200 border border-white/10 overflow-hidden bg-white/5;
+  @apply relative px-6 py-3 rounded-lg font-bold uppercase tracking-widest text-[10px] transition-colors duration-200 border border-vp-border overflow-hidden bg-vp-text/5;
 }
 
 .glass-button:hover {
   @apply border-vp-accent/35 bg-vp-accent/8;
-  box-shadow: 0 0 20px rgba(53, 240, 189, 0.08);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--color-vp-accent) 10%, transparent);
 }
 
 .vp-panel {
@@ -91,7 +60,7 @@
 }
 
 .vp-button {
-  @apply inline-flex items-center justify-center gap-2 rounded-md border border-vp-border bg-white/[0.04] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-vp-muted transition-colors hover:border-vp-border-strong hover:text-vp-text disabled:pointer-events-none disabled:opacity-40;
+  @apply inline-flex items-center justify-center gap-2 rounded-md border border-vp-border bg-vp-text/[0.04] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-vp-muted transition-colors hover:border-vp-border-strong hover:text-vp-text disabled:pointer-events-none disabled:opacity-40;
 }
 
 .vp-button-primary {
@@ -99,7 +68,7 @@
 }
 
 .vp-button-danger {
-  @apply border-vp-danger/35 bg-vp-danger/10 text-vp-danger hover:border-vp-danger/60 hover:bg-vp-danger/15 hover:text-red-200;
+  @apply border-vp-danger/35 bg-vp-danger/10 text-vp-danger hover:border-vp-danger/60 hover:bg-vp-danger/15 hover:text-vp-danger;
 }
 
 .vp-focus-ring {
@@ -134,11 +103,11 @@
 .vp-progress-stripes {
   background-image: linear-gradient(
     45deg,
-    rgba(6, 7, 8, 0.35) 25%,
+    color-mix(in srgb, var(--color-vp-bg) 35%, transparent) 25%,
     transparent 25%,
     transparent 50%,
-    rgba(6, 7, 8, 0.35) 50%,
-    rgba(6, 7, 8, 0.35) 75%,
+    color-mix(in srgb, var(--color-vp-bg) 35%, transparent) 50%,
+    color-mix(in srgb, var(--color-vp-bg) 35%, transparent) 75%,
     transparent 75%,
     transparent
   );

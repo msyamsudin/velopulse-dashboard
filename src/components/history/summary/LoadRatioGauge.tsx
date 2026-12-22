@@ -39,7 +39,7 @@ export const LoadRatioGauge = ({ loadRatio, loadRatioDelta, loadRatioDots }: Loa
             </div>
           ))}
         </div>
-        <div className="mt-2 flex justify-between text-[9px] font-mono text-white/45">
+        <div className="mt-2 flex justify-between text-[9px] font-mono text-vp-text/45">
           <span>0</span>
           <span>0.8</span>
           <span>1.3</span>

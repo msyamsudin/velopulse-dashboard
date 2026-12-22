@@ -283,7 +283,7 @@ export const SettingsModal = ({
         </div>
 
         <div className="max-h-[calc(92dvh-132px)] overflow-y-auto p-5 custom-scrollbar md:p-7">
-          <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-vp-border bg-white/[0.025] p-3">
+          <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-vp-border bg-vp-accent/[0.025] p-3">
             <label htmlFor="app-language" className="vp-label">{t('Language')}</label>
             <select
               id="app-language"

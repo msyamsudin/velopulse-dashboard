@@ -18,7 +18,7 @@ export const DurationVisual = ({ elapsed, isRecording }: DurationVisualProps) =>
     'Long Haul';
 
   const statusLabel = isRecording ? 'Live Session' : 'Paused';
-  const statusColor = isRecording ? 'text-blue-300' : 'text-hw-muted';
+  const statusColor = isRecording ? 'text-vp-info' : 'text-hw-muted';
 
   return (
     <div className="flex flex-col w-full h-full justify-end gap-3 pb-1 mt-1">
@@ -29,15 +29,15 @@ export const DurationVisual = ({ elapsed, isRecording }: DurationVisualProps) =>
         </div>
         <div className="flex flex-col items-end">
           <span className="text-[10px] font-mono text-hw-muted/80 uppercase tracking-[0.16em]">Next Minute</span>
-          <span className="text-[16px] leading-none font-bold font-mono text-white">
+          <span className="text-[16px] leading-none font-bold font-mono text-vp-text">
             {String(nextMinuteMark).padStart(2, '0')}:00
           </span>
         </div>
       </div>
 
-      <div className="relative w-full h-2.5 bg-hw-muted/10 rounded-full overflow-hidden border border-white/5">
+      <div className="relative w-full h-2.5 bg-hw-muted/10 rounded-full overflow-hidden border border-vp-text/5">
         <motion.div
-          className="absolute top-0 left-0 h-full bg-blue-400/80 rounded-full shadow-[0_0_12px_rgba(59,130,246,0.45)]"
+          className="absolute top-0 left-0 h-full bg-vp-info/80 rounded-full shadow-[0_0_12px_var(--color-vp-info)]"
           initial={{ width: 0 }}
           animate={{ width: `${progressToNextMinute}%` }}
           transition={{ type: 'spring', stiffness: 40, damping: 16 }}

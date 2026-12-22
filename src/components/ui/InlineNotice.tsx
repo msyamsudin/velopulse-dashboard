@@ -10,7 +10,7 @@ interface InlineNoticeProps {
 }
 
 const toneClass: Record<NoticeTone, string> = {
-  neutral: 'border-vp-border bg-white/[0.03] text-vp-muted',
+  neutral: 'border-vp-border bg-vp-accent/[0.03] text-vp-muted',
   success: 'border-vp-accent/25 bg-vp-accent/8 text-vp-accent',
   warning: 'border-vp-warning/30 bg-vp-warning/10 text-vp-warning',
   danger: 'border-vp-danger/30 bg-vp-danger/10 text-vp-danger',

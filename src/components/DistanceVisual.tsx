@@ -47,21 +47,21 @@ export const DistanceVisual = ({ distanceMeters, currentSpeedKmh }: DistanceVisu
       <div className="flex justify-between items-end px-1 gap-3">
         <div className="flex flex-col items-end">
           <span className="text-[10px] font-mono text-hw-muted/80 uppercase tracking-[0.14em]">ETA to {targetKm}KM</span>
-          <span className="text-[16px] leading-none font-bold font-mono text-white">
+          <span className="text-[16px] leading-none font-bold font-mono text-vp-text">
             {etaStr}
           </span>
         </div>
         <div className="flex flex-col items-end">
           <span className="text-[10px] font-mono text-hw-muted/80 uppercase tracking-[0.14em]">Progress</span>
-          <span className="text-[14px] leading-none font-bold font-mono text-purple-300">
+          <span className="text-[14px] leading-none font-bold font-mono text-vp-violet">
             {Math.round(progressPct)}%
           </span>
         </div>
       </div>
 
-      <div className="relative w-full h-2.5 bg-hw-muted/10 rounded-full overflow-hidden border border-white/5">
+      <div className="relative w-full h-2.5 bg-hw-muted/10 rounded-full overflow-hidden border border-vp-text/5">
         <motion.div 
-          className="absolute top-0 left-0 h-full bg-purple-400/80 rounded-full shadow-[0_0_12px_rgba(168,85,247,0.45)]"
+          className="absolute top-0 left-0 h-full bg-vp-violet/80 rounded-full shadow-[0_0_12px_var(--color-vp-violet)]"
           initial={{ width: 0 }}
           animate={{ width: `${progressPct}%` }}
           transition={{ type: "spring", stiffness: 30, damping: 15 }}

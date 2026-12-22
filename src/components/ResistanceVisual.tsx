@@ -15,13 +15,17 @@ export const ResistanceVisual = ({ resistance }: ResistanceVisualProps) => {
   // 100 resistance = 5 (near the top)
   const rightY = 40 - (safeResistance / maxAssumed) * 35;
   
-  // Color shifting: Green (easy) -> Yellow (medium) -> Red (hard)
+  // Pergeseran warna: Perak (ringan) → Amber (sedang) → Coral (berat)
   const isHard = safeResistance > 70;
   const isMedium = safeResistance > 30;
   const loadLabel = isHard ? 'Climb' : isMedium ? 'Rolling' : safeResistance > 0 ? 'Flat Push' : 'Open';
   const loadPct = Math.round((safeResistance / maxAssumed) * 100);
   
-  const accentColor = isHard ? '#ef4444' : isMedium ? '#facc15' : '#4ade80';
+  const accentColor = isHard
+    ? 'var(--color-vp-danger)'
+    : isMedium
+      ? 'var(--color-vp-warning)'
+      : 'var(--color-vp-positive)';
 
   return (
     <div className="flex flex-col w-full h-full justify-end gap-3 pb-1 mt-2">
@@ -32,7 +36,7 @@ export const ResistanceVisual = ({ resistance }: ResistanceVisualProps) => {
         </div>
         <div className="flex flex-col items-end">
           <span className="text-[10px] font-mono text-hw-muted/80 uppercase tracking-[0.16em]">Load</span>
-          <span className="text-[16px] leading-none font-bold font-mono text-white">{loadPct}%</span>
+          <span className="text-[16px] leading-none font-bold font-mono text-vp-text">{loadPct}%</span>
         </div>
       </div>
 
@@ -64,7 +68,7 @@ export const ResistanceVisual = ({ resistance }: ResistanceVisualProps) => {
         {/* Dynamic Glow Overlay for High Resistance */}
         {isHard && (
           <motion.div 
-            className="absolute inset-0 bg-red-500/10 pointer-events-none"
+            className="absolute inset-0 bg-vp-danger/10 pointer-events-none"
             animate={{ opacity: [0, 0.2, 0] }}
             transition={{ repeat: Infinity, duration: 1, ease: "easeInOut" }}
           />

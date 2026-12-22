@@ -78,7 +78,7 @@ export const AuthScreen = ({ onContinueLocal }: AuthScreenProps) => {
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder={t('Enter your email')}
                   autoComplete="email"
-                  className="w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-10 pr-4 text-sm text-hw-text outline-none transition-colors placeholder:text-hw-muted/60 focus:border-hw-accent/40"
+                  className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 py-3 pl-10 pr-4 text-sm text-hw-text outline-none transition-colors placeholder:text-hw-muted/60 focus:border-hw-accent/40"
                 />
               </div>
             </div>
@@ -97,7 +97,7 @@ export const AuthScreen = ({ onContinueLocal }: AuthScreenProps) => {
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder={t('Enter your password')}
                   autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                  className="w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-10 pr-12 text-sm text-hw-text outline-none transition-colors placeholder:text-hw-muted/60 focus:border-hw-accent/40"
+                  className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 py-3 pl-10 pr-12 text-sm text-hw-text outline-none transition-colors placeholder:text-hw-muted/60 focus:border-hw-accent/40"
                 />
                 <button
                   type="button"
@@ -111,8 +111,8 @@ export const AuthScreen = ({ onContinueLocal }: AuthScreenProps) => {
             </div>
 
             {error && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-hw-danger/40 bg-hw-danger/10 px-3.5 py-3">
-                <AlertTriangle size={13} className="mt-0.5 shrink-0 text-hw-danger" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-vp-danger/40 bg-vp-danger/10 px-3.5 py-3">
+                <AlertTriangle size={13} className="mt-0.5 shrink-0 text-vp-danger" />
                 <p className="text-[11px] leading-relaxed text-hw-text/85">{error}</p>
               </div>
             )}

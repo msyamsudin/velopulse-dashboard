@@ -160,12 +160,12 @@ export const SetupLanding = ({
                 <motion.div
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="rounded-xl border border-hw-danger/40 bg-hw-danger/10 p-4"
+                  className="rounded-xl border border-vp-danger/40 bg-vp-danger/10 p-4"
                 >
                   <div className="flex items-start gap-3">
-                    <AlertTriangle size={18} className="mt-0.5 shrink-0 text-hw-danger" />
+                    <AlertTriangle size={18} className="mt-0.5 shrink-0 text-vp-danger" />
                     <div className="space-y-2">
-                      <p className="text-xs font-bold uppercase tracking-widest text-hw-danger">
+                      <p className="text-xs font-bold uppercase tracking-widest text-vp-danger">
                         {t(ERROR_TITLE[connectionError.code] || 'Cloud database error')}
                       </p>
                       <p className="text-[11px] leading-relaxed text-hw-text/80">
@@ -174,7 +174,7 @@ export const SetupLanding = ({
                       {connectionError.retryable && onRetryConnection && (
                         <button
                           onClick={onRetryConnection}
-                          className="inline-flex items-center gap-2 rounded-full border border-hw-danger/50 bg-hw-danger/10 px-4 py-2 text-[10px] font-mono uppercase tracking-widest text-hw-danger transition-colors hover:bg-hw-danger hover:text-white"
+                          className="inline-flex items-center gap-2 rounded-full border border-vp-danger/50 bg-vp-danger/10 px-4 py-2 text-[10px] font-mono uppercase tracking-widest text-vp-danger transition-colors hover:bg-vp-danger hover:text-vp-text"
                         >
                           <RefreshCw size={12} />
                           {t('Retry Connection')}
@@ -215,20 +215,20 @@ export const SetupLanding = ({
                   <span className="relative z-10 flex items-center gap-2">
                     {t(needsSystemSetup ? 'Set up Supabase connection' : 'Open setup settings')} <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                   </span>
-                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+                  <div className="absolute inset-0 bg-vp-accent/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                 </button>
 
                 {onBackToSignIn && (
                   <button
                     onClick={onBackToSignIn}
-                    className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 px-5 py-3 text-[10px] font-mono uppercase tracking-widest text-hw-text/75 transition-colors hover:border-hw-accent/50 hover:text-hw-accent"
+                    className="inline-flex w-fit items-center gap-2 rounded-full border border-vp-text/15 px-5 py-3 text-[10px] font-mono uppercase tracking-widest text-hw-text/75 transition-colors hover:border-hw-accent/50 hover:text-hw-accent"
                   >
                     <LogIn size={14} />
                     {t('Return to sign in')}
                   </button>
                 )}
 
-                <div className="pt-4 border-t border-white/5 w-full">
+                <div className="pt-4 border-t border-vp-text/5 w-full">
                   <button
                     onClick={() => setIsRestoreOpen(!isRestoreOpen)}
                     className="text-[10px] font-mono uppercase tracking-widest text-hw-accent/60 hover:text-hw-accent transition-colors flex items-center gap-2 outline-none"
@@ -252,7 +252,7 @@ export const SetupLanding = ({
                             onChange={(e) => setToken(e.target.value)}
                             placeholder={t('Paste token here...')}
                             rows={3}
-                            className="w-full rounded-xl border border-white/10 bg-white/5 p-3 font-mono text-[9px] text-hw-text outline-none resize-none focus:border-hw-accent/30"
+                            className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 p-3 font-mono text-[9px] text-hw-text outline-none resize-none focus:border-hw-accent/30"
                           />
                         </div>
                         <div className="space-y-2">
@@ -265,7 +265,7 @@ export const SetupLanding = ({
                               onChange={(e) => setPassword(e.target.value)}
                               placeholder={t('Enter decryption password')}
                               autoComplete="new-password"
-                              className="w-full rounded-xl border border-white/10 bg-white/5 p-3 pr-12 font-mono text-[9px] text-hw-text outline-none focus:border-hw-accent/30"
+                              className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 p-3 pr-12 font-mono text-[9px] text-hw-text outline-none focus:border-hw-accent/30"
                             />
                             <button
                               type="button"
@@ -286,7 +286,7 @@ export const SetupLanding = ({
                               onChange={(e) => setMasterPassword(e.target.value)}
                               placeholder={t('Enter device master password')}
                               autoComplete="current-password"
-                              className="w-full rounded-xl border border-white/10 bg-white/5 p-3 pr-12 font-mono text-[9px] text-hw-text outline-none focus:border-hw-accent/30"
+                              className="w-full rounded-xl border border-vp-text/10 bg-vp-accent/5 p-3 pr-12 font-mono text-[9px] text-hw-text outline-none focus:border-hw-accent/30"
                             />
                             <button
                               type="button"
@@ -301,14 +301,14 @@ export const SetupLanding = ({
                         <button
                           onClick={handleRestore}
                           disabled={!token || !password || !masterPassword || isRestoring}
-                          className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-mono uppercase tracking-widest text-[10px] rounded-xl transition-all disabled:opacity-50"
+                          className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-vp-accent/10 hover:bg-vp-accent/20 text-vp-text font-mono uppercase tracking-widest text-[10px] rounded-xl transition-all disabled:opacity-50"
                         >
                           {isRestoring ? <Loader2 size={12} className="animate-spin" /> : <Server size={12} />}
                           {t('Restore Configuration')}
                         </button>
 
                         {error && (
-                          <p className="text-[10px] font-mono text-red-400 mt-2">{error}</p>
+                          <p className="text-[10px] font-mono text-vp-danger mt-2">{error}</p>
                         )}
                         {success && (
                           <p className="text-[10px] font-mono text-hw-accent mt-2">{t('Import success! Reloading...')}</p>
@@ -323,9 +323,9 @@ export const SetupLanding = ({
             <div className="hidden lg:block">
               <div className="relative aspect-square">
                 <div className="absolute inset-0 border-2 border-hw-accent/20 rounded-full animate-[spin_20s_linear_infinite]" />
-                <div className="absolute inset-8 border border-white/10 rounded-full animate-[spin_15s_linear_infinite_reverse]" />
+                <div className="absolute inset-8 border border-vp-text/10 rounded-full animate-[spin_15s_linear_infinite_reverse]" />
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="p-8 bg-hw-accent/10 rounded-full border border-hw-accent/30 shadow-[0_0_50px_rgba(0,255,102,0.1)]">
+                  <div className="p-8 bg-hw-accent/10 rounded-full border border-hw-accent/30 shadow-[0_0_50px] shadow-hw-accent/15">
                     <Settings size={80} className="text-hw-accent animate-[spin_10s_linear_infinite]" />
                   </div>
                 </div>
@@ -348,14 +348,14 @@ export const SetupLanding = ({
 };
 
 const CheckItem = ({ label, icon, isMissing, isError = false }: { label: string; icon: React.ReactNode; isMissing: boolean; isError?: boolean }) => (
-  <div className={`flex items-center justify-between p-3 rounded-xl border transition-all ${isError ? 'bg-hw-danger/10 border-hw-danger/30 opacity-90' : isMissing ? 'bg-white/5 border-white/5 opacity-60' : 'bg-hw-accent/5 border-hw-accent/20'}`}>
+  <div className={`flex items-center justify-between p-3 rounded-xl border transition-all ${isError ? 'bg-vp-danger/10 border-vp-danger/30 opacity-90' : isMissing ? 'bg-vp-accent/5 border-vp-text/5 opacity-60' : 'bg-hw-accent/5 border-hw-accent/20'}`}>
     <div className="flex items-center gap-3">
-      <div className={`p-2 rounded-lg ${isError ? 'bg-hw-danger/20 text-hw-danger' : isMissing ? 'bg-white/5 text-hw-muted' : 'bg-hw-accent/10 text-hw-accent'}`}>
+      <div className={`p-2 rounded-lg ${isError ? 'bg-vp-danger/20 text-vp-danger' : isMissing ? 'bg-vp-accent/5 text-hw-muted' : 'bg-hw-accent/10 text-hw-accent'}`}>
         {icon}
       </div>
       <span className="text-[10px] font-mono uppercase tracking-widest leading-none">{label}</span>
     </div>
-    <div className={`w-1.5 h-1.5 rounded-full ${isError ? 'bg-hw-danger animate-pulse' : isMissing ? 'bg-hw-muted animate-pulse' : 'bg-hw-accent shadow-[0_0_10px_rgba(0,255,102,0.5)]'}`} />
+    <div className={`w-1.5 h-1.5 rounded-full ${isError ? 'bg-vp-danger animate-pulse' : isMissing ? 'bg-hw-muted animate-pulse' : 'bg-hw-accent shadow-[0_0_10px] shadow-hw-accent/50'}`} />
   </div>
 );
 
@@ -364,7 +364,7 @@ const FloatingTag = ({ icon, label, pos, delay }: { icon: React.ReactNode; label
     initial={{ opacity: 0, scale: 0 }}
     animate={{ opacity: 1, scale: 1 }}
     transition={{ delay: 0.5 + delay, type: "spring" }}
-    className={`absolute ${pos} px-3 py-1.5 bg-hw-bg/80 backdrop-blur-md border border-white/10 rounded-lg flex items-center gap-2 z-20 shadow-xl`}
+    className={`absolute ${pos} px-3 py-1.5 bg-hw-bg/80 backdrop-blur-md border border-vp-text/10 rounded-lg flex items-center gap-2 z-20 shadow-xl`}
   >
     <div className="text-hw-accent">{icon}</div>
     <span className="text-[8px] font-mono uppercase tracking-widest whitespace-nowrap">{label}</span>

@@ -48,7 +48,7 @@ export const ResistancePlanPanel = () => {
           className={`vp-focus-ring flex items-center gap-2 rounded-md border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors ${
             enabled
               ? 'border-vp-accent/30 bg-vp-accent/8 text-vp-accent'
-              : 'border-vp-border bg-white/[0.03] text-vp-muted hover:text-vp-text'
+              : 'border-vp-border bg-vp-accent/[0.03] text-vp-muted hover:text-vp-text'
           }`}
         >
           <span
@@ -76,7 +76,7 @@ export const ResistancePlanPanel = () => {
       </div>
 
       <div
-        className={`rounded-lg border border-vp-border bg-white/[0.025] p-3 transition-opacity ${
+        className={`rounded-lg border border-vp-border bg-vp-accent/[0.025] p-3 transition-opacity ${
           enabled ? '' : 'opacity-60'
         }`}
       >
@@ -84,7 +84,7 @@ export const ResistancePlanPanel = () => {
           {GUIDE_LINES.map((guide) => (
             <div
               key={guide}
-              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-white/[0.06]"
+              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-vp-text/[0.06]"
               style={{ bottom: `${guide}%` }}
             />
           ))}

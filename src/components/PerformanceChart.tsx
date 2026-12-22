@@ -159,7 +159,7 @@ export const PerformanceChart = ({
                 onChange={handleWindowChange}
               />
             )}
-            <div className="flex items-center gap-1 rounded-lg border border-vp-border bg-white/[0.03] p-1">
+            <div className="flex items-center gap-1 rounded-lg border border-vp-border bg-vp-accent/[0.03] p-1">
               {/* No FTP → no power-zone bands to toggle: every band would
                   collapse onto zero and read as a full Z1 ride. The same gate
                   the Summary block uses keeps the two surfaces consistent. */}
@@ -194,8 +194,8 @@ export const PerformanceChart = ({
               onClick={() => toggleLine(m.key)}
               className={`vp-focus-ring flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 transition-colors ${
                 visibleLines[m.key]
-                  ? 'border-vp-border-strong bg-white/[0.08]'
-                  : 'border-transparent opacity-40 grayscale hover:bg-white/[0.04] hover:opacity-70'
+                  ? 'border-vp-border-strong bg-vp-accent/[0.08]'
+                  : 'border-transparent opacity-40 grayscale hover:bg-vp-accent/[0.04] hover:opacity-70'
               }`}
             >
               <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: m.color, boxShadow: `0 0 6px ${m.color}` }} />

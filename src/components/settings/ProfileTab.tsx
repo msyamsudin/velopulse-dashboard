@@ -102,7 +102,7 @@ const NumberField = ({
           readOnly={readOnly}
           aria-invalid={Boolean(errorMessage)}
           onChange={(e) => handleChange(e.target.value)}
-          className={`vp-focus-ring w-full rounded-lg border bg-white/[0.035] p-3 pr-16 font-mono text-vp-text outline-none transition-colors focus:border-vp-accent/50 ${readOnly ? 'opacity-70' : ''} ${errorMessage ? 'border-vp-danger/50' : 'border-vp-border'}`}
+          className={`vp-focus-ring w-full rounded-lg border bg-vp-accent/[0.035] p-3 pr-16 font-mono text-vp-text outline-none transition-colors focus:border-vp-accent/50 ${readOnly ? 'opacity-70' : ''} ${errorMessage ? 'border-vp-danger/50' : 'border-vp-border'}`}
         />
         {suffix && (
           <div className="absolute right-3 top-1/2 -translate-y-1/2 rounded bg-vp-bg px-1.5 text-[8px] font-mono uppercase tracking-[0.12em] text-vp-muted">
@@ -184,7 +184,7 @@ export const ProfileTab = ({
       </div>
 
       {loadStatus === 'loading' && (
-        <div className="rounded-lg border border-vp-border bg-white/[0.025] px-3 py-2 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-muted">
+        <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] px-3 py-2 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-muted">
           {t('Loading your profile...')}
         </div>
       )}
@@ -209,7 +209,7 @@ export const ProfileTab = ({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 rounded-lg border border-vp-border bg-white/[0.025] p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-lg border border-vp-border bg-vp-accent/[0.025] p-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="vp-label">{t('Max HR source')}</div>
           <p className="mt-1 text-[10px] leading-4 text-vp-muted">
@@ -306,17 +306,17 @@ export const ProfileTab = ({
         </div>
       )}
 
-      <div className="rounded-lg border border-vp-border bg-white/[0.025] px-3 py-2 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-muted">
+      <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] px-3 py-2 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-muted">
         {t('Max HR uses the Robergs and Landwehr formula: 205.8 - 0.685 x age.')}
       </div>
 
-      <div className="rounded-lg border border-vp-border bg-white/[0.025] px-3 py-2 text-[10px] leading-5 text-vp-muted">
+      <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] px-3 py-2 text-[10px] leading-5 text-vp-muted">
         {t('Weight and resting HR are stored as a dated history on this device, so past sessions keep the weight they were ridden at.')}
       </div>
 
       {!gate.complete && (
-        <div className="rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-3">
-          <div className="flex items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-amber-300">
+        <div className="rounded-lg border border-vp-warning/25 bg-vp-warning/5 px-3 py-3">
+          <div className="flex items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-vp-warning">
             <AlertTriangle size={12} />
             {t('Profile incomplete')}
           </div>

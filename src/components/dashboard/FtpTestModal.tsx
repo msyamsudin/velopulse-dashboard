@@ -110,14 +110,14 @@ export const FtpTestModal = ({
       role="dialog"
       aria-modal="true"
       aria-label={t('FTP test')}
-      className="fixed inset-0 z-150 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-150 flex items-center justify-center bg-vp-bg/85 p-4 backdrop-blur-md"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: 'spring', damping: 25, stiffness: 180 }}
-        className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-hw-card p-6 shadow-2xl backdrop-blur-xl"
-        style={{ boxShadow: '0 20px 50px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05) inset' }}
+        className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-vp-text/10 bg-hw-card p-6 shadow-2xl backdrop-blur-xl"
+        style={{ boxShadow: '0 20px 50px var(--color-vp-overlay), 0 0 0 1px var(--color-vp-border) inset' }}
       >
         <div className="absolute -right-20 -top-20 -z-10 h-40 w-40 rounded-full bg-vp-power/10 blur-[80px]" />
 
@@ -126,7 +126,7 @@ export const FtpTestModal = ({
             type="button"
             onClick={onClose}
             aria-label={t('Close')}
-            className="vp-focus-ring absolute right-4 top-4 rounded-full p-1.5 text-hw-muted transition-colors hover:bg-white/5 hover:text-white"
+            className="vp-focus-ring absolute right-4 top-4 rounded-full p-1.5 text-hw-muted transition-colors hover:bg-vp-accent/5 hover:text-vp-text"
           >
             <X size={18} />
           </button>
@@ -137,7 +137,7 @@ export const FtpTestModal = ({
             <Zap size={10} className="animate-pulse" />
             {t('FTP test')}
           </div>
-          <h2 className="mt-3 text-xl font-bold tracking-wide text-white">
+          <h2 className="mt-3 text-xl font-bold tracking-wide text-vp-text">
             {status === 'intro' && t('Measure your FTP')}
             {status === 'warmup' && t('Warm-up')}
             {status === 'effort' && t('20-minute effort')}
@@ -153,19 +153,19 @@ export const FtpTestModal = ({
             </p>
 
             <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3 text-center">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3 text-center">
                 <Timer size={15} className="mx-auto text-vp-muted" />
-                <div className="mt-2 font-mono text-sm font-bold text-white">5:00</div>
+                <div className="mt-2 font-mono text-sm font-bold text-vp-text">5:00</div>
                 <div className="mt-0.5 text-[9px] font-mono uppercase tracking-[0.12em] text-hw-muted">{t('Warm-up')}</div>
               </div>
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3 text-center">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3 text-center">
                 <Zap size={15} className="mx-auto text-vp-power" />
-                <div className="mt-2 font-mono text-sm font-bold text-white">20:00</div>
+                <div className="mt-2 font-mono text-sm font-bold text-vp-text">20:00</div>
                 <div className="mt-0.5 text-[9px] font-mono uppercase tracking-[0.12em] text-hw-muted">{t('Effort')}</div>
               </div>
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3 text-center">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3 text-center">
                 <Activity size={15} className="mx-auto text-vp-accent" />
-                <div className="mt-2 font-mono text-sm font-bold text-white">18:00</div>
+                <div className="mt-2 font-mono text-sm font-bold text-vp-text">18:00</div>
                 <div className="mt-0.5 text-[9px] font-mono uppercase tracking-[0.12em] text-hw-muted">{t('Minimum data')}</div>
               </div>
             </div>
@@ -216,7 +216,7 @@ export const FtpTestModal = ({
           <div className="space-y-5 text-center">
             <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-full border border-vp-warning/25 bg-vp-warning/5">
               <div>
-                <div className="font-mono text-4xl font-black tabular-nums text-white">{formatSeconds(warmupRemaining)}</div>
+                <div className="font-mono text-4xl font-black tabular-nums text-vp-text">{formatSeconds(warmupRemaining)}</div>
                 <div className="mt-1 text-[9px] font-mono uppercase tracking-[0.14em] text-vp-warning">{t('Warm-up')}</div>
               </div>
             </div>
@@ -226,11 +226,11 @@ export const FtpTestModal = ({
             </p>
 
             <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3">
                 <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Current power')}</div>
                 <div className="mt-1 text-lg font-bold text-vp-power">{currentPower} W</div>
               </div>
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3">
                 <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Heart Rate')}</div>
                 <div className="mt-1 text-lg font-bold text-vp-hr">{currentHr || '--'} BPM</div>
               </div>
@@ -258,11 +258,11 @@ export const FtpTestModal = ({
         {status === 'effort' && (
           <div className="space-y-5 text-center">
             <div>
-              <div className="font-mono text-5xl font-black tabular-nums text-white">{formatSeconds(effortRemaining)}</div>
+              <div className="font-mono text-5xl font-black tabular-nums text-vp-text">{formatSeconds(effortRemaining)}</div>
               <div className="mt-1 text-[9px] font-mono uppercase tracking-[0.14em] text-hw-muted">{t('Remaining')}</div>
             </div>
 
-            <div className="h-2 w-full overflow-hidden rounded-full bg-white/5">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-vp-accent/5">
               <div
                 className="h-full rounded-full bg-vp-power transition-[width] duration-500"
                 style={{ width: `${progress}%` }}
@@ -271,15 +271,15 @@ export const FtpTestModal = ({
             </div>
 
             <div className="grid grid-cols-3 gap-2 font-mono text-xs">
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3">
                 <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Current power')}</div>
                 <div className="mt-1 text-lg font-bold text-vp-power">{currentPower} W</div>
               </div>
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3">
                 <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Avg Power')}</div>
-                <div className="mt-1 text-lg font-bold text-white">{avgPower} W</div>
+                <div className="mt-1 text-lg font-bold text-vp-text">{avgPower} W</div>
               </div>
-              <div className="rounded-xl border border-white/5 bg-white/2 p-3">
+              <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3">
                 <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Heart Rate')}</div>
                 <div className="mt-1 text-lg font-bold text-vp-hr">{currentHr || '--'} BPM</div>
               </div>
@@ -307,23 +307,23 @@ export const FtpTestModal = ({
 
             <div>
               <div className="text-[10px] font-mono uppercase tracking-widest text-hw-muted">{t('Your FTP')}</div>
-              <div className="mt-1 font-mono text-6xl font-black tracking-tight text-white">
+              <div className="mt-1 font-mono text-6xl font-black tracking-tight text-vp-text">
                 {result.ftp}
-                <span className="ml-1 text-lg font-normal text-white/45">W</span>
+                <span className="ml-1 text-lg font-normal text-vp-text/45">W</span>
               </div>
               <div className="mt-2 text-xs text-hw-muted">
                 {t('95% of your 20-minute average power ({power} W).', { power: result.avgPower })}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/5 bg-white/2 p-3 text-left font-mono text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3 text-left font-mono text-xs">
               <div>
                 <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Data coverage')}</div>
-                <div className="mt-1 text-sm font-bold text-white">{getFtpCoveragePercent(result.coverageSeconds)}%</div>
+                <div className="mt-1 text-sm font-bold text-vp-text">{getFtpCoveragePercent(result.coverageSeconds)}%</div>
               </div>
               <div>
                 <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Device')}</div>
-                <div className="mt-1 truncate text-sm font-bold text-white">{deviceName || t('Unknown device')}</div>
+                <div className="mt-1 truncate text-sm font-bold text-vp-text">{deviceName || t('Unknown device')}</div>
               </div>
             </div>
 
@@ -381,9 +381,9 @@ export const FtpTestModal = ({
               )}
             </p>
 
-            <div className="rounded-xl border border-white/5 bg-white/2 p-3 text-left font-mono text-xs">
+            <div className="rounded-xl border border-vp-text/5 bg-vp-accent/2 p-3 text-left font-mono text-xs">
               <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Data coverage')}</div>
-              <div className="mt-1 text-sm font-bold text-white">{getFtpCoveragePercent(result.coverageSeconds)}%</div>
+              <div className="mt-1 text-sm font-bold text-vp-text">{getFtpCoveragePercent(result.coverageSeconds)}%</div>
             </div>
 
             {saveNotice && (

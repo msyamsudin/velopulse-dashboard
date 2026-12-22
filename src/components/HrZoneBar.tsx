@@ -2,11 +2,11 @@ import { motion } from 'motion/react';
 import { getAbsoluteHrZones, getActiveHrZoneIndex, getSafeMaxHr } from '@/lib/constants';
 
 const ZONE_STYLES = [
-  { activeColor: 'bg-hw-muted', shadow: 'shadow-hw-muted/50' },
-  { activeColor: 'bg-green-400', shadow: 'shadow-green-400/50' },
-  { activeColor: 'bg-yellow-400', shadow: 'shadow-yellow-400/50' },
-  { activeColor: 'bg-orange-500', shadow: 'shadow-orange-500/50' },
-  { activeColor: 'bg-red-500', shadow: 'shadow-red-500/50' },
+  { activeColor: 'bg-vp-zone-1', shadow: 'shadow-vp-zone-1/50' },
+  { activeColor: 'bg-vp-zone-2', shadow: 'shadow-vp-zone-2/50' },
+  { activeColor: 'bg-vp-zone-3', shadow: 'shadow-vp-zone-3/50' },
+  { activeColor: 'bg-vp-zone-4', shadow: 'shadow-vp-zone-4/50' },
+  { activeColor: 'bg-vp-zone-5', shadow: 'shadow-vp-zone-5/50' },
 ];
 
 interface HrZoneBarProps {
@@ -34,11 +34,11 @@ export const HrZoneBar = ({ currentHr, maxHr, zoneTimes }: HrZoneBarProps) => {
       <div className="flex justify-between items-end px-1 gap-3">
         <div className="flex flex-col">
           <span className="text-[11px] font-mono text-hw-muted/80 uppercase tracking-[0.16em]">Current Zone</span>
-          <span className="text-xl leading-none font-bold font-mono text-red-300">{currentZone}</span>
+          <span className="text-xl leading-none font-bold font-mono text-vp-hr">{currentZone}</span>
         </div>
         <div className="flex flex-col items-end">
           <span className="text-[11px] font-mono text-hw-muted/80 uppercase tracking-[0.16em]">% Max HR</span>
-          <span className="text-lg leading-none font-bold font-mono text-white">{hrPercent}%</span>
+          <span className="text-lg leading-none font-bold font-mono text-vp-text">{hrPercent}%</span>
         </div>
       </div>
 
@@ -51,7 +51,7 @@ export const HrZoneBar = ({ currentHr, maxHr, zoneTimes }: HrZoneBarProps) => {
               key={zone.label} 
               className={`flex-1 rounded-sm relative overflow-hidden flex items-center justify-center transition-colors duration-300 ${
                 isActive
-                  ? `${zone.activeColor} shadow-[0_0_8px_rgba(0,0,0,0)] ${zone.shadow.replace('shadow-', 'shadow-')}`
+                  ? `${zone.activeColor} ${zone.shadow}`
                   : isReached
                     ? `${zone.activeColor} opacity-35`
                     : 'bg-hw-muted/10'
@@ -85,7 +85,7 @@ export const HrZoneBar = ({ currentHr, maxHr, zoneTimes }: HrZoneBarProps) => {
         <div className="mt-1.5">
           <div className="flex items-center justify-between px-0.5 mb-1">
             <span className="text-[10px] font-mono text-hw-muted/70 uppercase tracking-[0.16em]">Time in Zone</span>
-            <span className="text-[11px] font-mono font-bold text-white">
+            <span className="text-[11px] font-mono font-bold text-vp-text">
               {Math.round(totalTime)} MIN
             </span>
           </div>
@@ -99,7 +99,7 @@ export const HrZoneBar = ({ currentHr, maxHr, zoneTimes }: HrZoneBarProps) => {
                     <div className={`w-full rounded-sm ${zone.activeColor}`} style={{ height: `${pct}%` }} />
                   </div>
                   <span className="text-[9px] font-mono text-hw-muted/70">{zone.label}</span>
-                  <span className="text-[9px] font-mono text-white/80">
+                  <span className="text-[9px] font-mono text-vp-text/80">
                     {minutes > 0 ? `${Math.round(minutes)}m` : '–'}
                   </span>
                 </div>

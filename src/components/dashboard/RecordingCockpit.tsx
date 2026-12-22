@@ -67,9 +67,9 @@ interface MiniMetricCardProps {
 const clampPct = (value: number) => Math.min(100, Math.max(0, value));
 
 const HRV_READINESS_COLORS: Record<string, string> = {
-  strained: 'text-red-400',
-  balanced: 'text-yellow-300',
-  recovered: 'text-green-400',
+  strained: 'text-vp-danger',
+  balanced: 'text-vp-warning',
+  recovered: 'text-vp-positive',
 };
 
 const HRV_READINESS_LABELS: Record<string, string> = {
@@ -79,12 +79,15 @@ const HRV_READINESS_LABELS: Record<string, string> = {
 };
 
 const HR_CARD_AURAS = [
-  { rgb: '74, 92, 86', borderAlpha: 0.35, bgAlpha: 0.04, glowAlpha: 0.15 },
-  { rgb: '74, 222, 128', borderAlpha: 0.5, bgAlpha: 0.06, glowAlpha: 0.25 },
-  { rgb: '250, 204, 21', borderAlpha: 0.5, bgAlpha: 0.06, glowAlpha: 0.25 },
-  { rgb: '249, 115, 22', borderAlpha: 0.55, bgAlpha: 0.07, glowAlpha: 0.3 },
-  { rgb: '239, 68, 68', borderAlpha: 0.6, bgAlpha: 0.08, glowAlpha: 0.35 },
+  { color: 'var(--color-vp-zone-1)', borderAlpha: 0.35, bgAlpha: 4 },
+  { color: 'var(--color-vp-zone-2)', borderAlpha: 0.5, bgAlpha: 6 },
+  { color: 'var(--color-vp-zone-3)', borderAlpha: 0.5, bgAlpha: 6 },
+  { color: 'var(--color-vp-zone-4)', borderAlpha: 0.55, bgAlpha: 7 },
+  { color: 'var(--color-vp-zone-5)', borderAlpha: 0.6, bgAlpha: 8 },
 ];
+
+const withAlpha = (color: string, percent: number) =>
+  `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 
 /**
  * Main Engine Card (Hero telemetry card for HR and Power)
@@ -142,7 +145,7 @@ const MainEngineCard = ({
       <div className="flex flex-col gap-2 pt-2 border-t border-vp-border/30">
         <div className="w-full">{visual}</div>
         {spark && spark.data.length > 1 && (
-          <div className="-mx-2 px-2 h-7 overflow-hidden rounded bg-black/20">
+          <div className="-mx-2 px-2 h-7 overflow-hidden rounded bg-vp-bg/20">
             <Sparkline data={spark.data} color={spark.color} height={28} />
           </div>
         )}
@@ -213,7 +216,7 @@ const AccumCell = ({
   unit?: string;
   colorClass: string;
 }) => (
-  <div className="flex flex-col gap-0.5 min-w-0 bg-white/[0.02] p-2.5 rounded-lg border border-vp-border/40">
+  <div className="flex flex-col gap-0.5 min-w-0 bg-vp-accent/[0.02] p-2.5 rounded-lg border border-vp-border/40">
     <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-vp-muted truncate">{label}</div>
     <div className={`font-mono text-xl md:text-2xl font-black leading-tight tabular-nums ${colorClass}`}>
       {value}
@@ -308,9 +311,9 @@ export const RecordingCockpit = ({
   const hrCardAura = activeHrZoneIndex >= 0 ? HR_CARD_AURAS[activeHrZoneIndex] : null;
   const hrCardStyle = hrCardAura
     ? {
-        backgroundColor: `rgba(${hrCardAura.rgb}, ${hrCardAura.bgAlpha})`,
-        borderColor: `rgba(${hrCardAura.rgb}, ${hrCardAura.borderAlpha})`,
-        boxShadow: `0 10px 36px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(${hrCardAura.rgb}, 0.12) inset, 0 0 40px -10px rgba(${hrCardAura.rgb}, ${hrCardAura.glowAlpha})`,
+        backgroundColor: withAlpha(hrCardAura.color, hrCardAura.bgAlpha),
+        borderColor: withAlpha(hrCardAura.color, hrCardAura.borderAlpha * 100),
+        boxShadow: `0 10px 36px var(--color-vp-overlay), 0 0 0 1px ${withAlpha(hrCardAura.color, 12)} inset, 0 0 40px -10px ${withAlpha(hrCardAura.color, hrCardAura.bgAlpha * 4)}`,
       }
     : undefined;
 
@@ -334,10 +337,10 @@ export const RecordingCockpit = ({
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="relative flex h-3.5 w-3.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500 shadow-[0_0_10px_#ef4444]" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-vp-danger opacity-75" />
+              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-vp-danger shadow-[0_0_10px_var(--color-vp-danger)]" />
             </span>
-            <span className="font-mono text-xs font-black tracking-widest text-red-400 uppercase">REC</span>
+            <span className="font-mono text-xs font-black tracking-widest text-vp-danger uppercase">REC</span>
           </div>
 
           <div className="h-6 w-px bg-vp-border" />
@@ -372,7 +375,7 @@ export const RecordingCockpit = ({
             className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-mono transition-colors ${
               hrConnected
                 ? 'border-vp-hr/30 bg-vp-hr/10 text-vp-hr cursor-default'
-                : 'border-vp-border bg-white/[0.02] text-vp-dim hover:border-vp-hr/50 hover:text-vp-hr cursor-pointer'
+                : 'border-vp-border bg-vp-accent/[0.02] text-vp-dim hover:border-vp-hr/50 hover:text-vp-hr cursor-pointer'
             }`}
           >
             <Heart size={13} className={hrConnected && currentData.hr > 0 ? 'animate-pulse' : ''} />
@@ -389,7 +392,7 @@ export const RecordingCockpit = ({
             className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-mono transition-colors ${
               bikeConnected
                 ? 'border-vp-accent/30 bg-vp-accent/10 text-vp-accent cursor-default'
-                : 'border-vp-border bg-white/[0.02] text-vp-dim hover:border-vp-accent/50 hover:text-vp-accent cursor-pointer'
+                : 'border-vp-border bg-vp-accent/[0.02] text-vp-dim hover:border-vp-accent/50 hover:text-vp-accent cursor-pointer'
             }`}
           >
             <Bike size={13} />
@@ -399,7 +402,7 @@ export const RecordingCockpit = ({
 
           {/* HR Zone Badge */}
           {currentData.hr > 0 && (
-            <div className={`hidden sm:flex items-center gap-1.5 rounded-lg border border-vp-border-strong bg-white/[0.04] px-2.5 py-1 text-xs font-mono ${hrZoneColor}`}>
+            <div className={`hidden sm:flex items-center gap-1.5 rounded-lg border border-vp-border-strong bg-vp-accent/[0.04] px-2.5 py-1 text-xs font-mono ${hrZoneColor}`}>
               <Radio size={12} />
               <span className="font-bold tracking-wider uppercase">{t('Zone')} {hrZoneLabel}</span>
             </div>
@@ -407,7 +410,7 @@ export const RecordingCockpit = ({
 
           {/* HRV RMSSD */}
           {hrvRmssd !== null && (
-            <div className={`hidden md:flex items-center gap-1.5 rounded-lg border border-vp-border bg-white/[0.03] px-2.5 py-1 text-xs font-mono ${hrvColor}`}>
+            <div className={`hidden md:flex items-center gap-1.5 rounded-lg border border-vp-border bg-vp-accent/[0.03] px-2.5 py-1 text-xs font-mono ${hrvColor}`}>
               <Activity size={12} />
               <span>{t('HRV')} {hrvRmssd}ms{hrvLabel ? ` (${t(hrvLabel)})` : ''}</span>
             </div>
@@ -417,7 +420,7 @@ export const RecordingCockpit = ({
         {/* Right: Mode Switcher & Quick Actions */}
         <div className="flex items-center gap-2 ml-auto">
           {/* Mode Switcher: Pro HUD vs Focus HUD */}
-          <div className="flex rounded-lg border border-vp-border bg-black/30 p-0.5">
+          <div className="flex rounded-lg border border-vp-border bg-vp-bg/30 p-0.5">
             <button
               type="button"
               onClick={() => setHudView('pro')}
@@ -452,12 +455,12 @@ export const RecordingCockpit = ({
             onClick={() => setShowRecordPacer(!showRecordPacer)}
             className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase transition-all ${
               showRecordPacer
-                ? 'border-amber-400/60 bg-amber-400/20 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
-                : 'border-vp-border bg-white/[0.03] text-vp-muted hover:border-amber-400/40 hover:text-amber-300'
+                ? 'border-vp-warning/60 bg-vp-warning/20 text-vp-warning shadow-[0_0_12px_var(--color-vp-warning)]'
+                : 'border-vp-border bg-vp-accent/[0.03] text-vp-muted hover:border-vp-warning/40 hover:text-vp-warning'
             }`}
             title={t('Live PR target pacer')}
           >
-            <Trophy size={13} className={showRecordPacer ? 'text-amber-300' : 'text-vp-muted'} />
+            <Trophy size={13} className={showRecordPacer ? 'text-vp-warning' : 'text-vp-muted'} />
             <span className="hidden sm:inline">{t('Target PR')}</span>
           </button>
 
@@ -492,7 +495,7 @@ export const RecordingCockpit = ({
             <button
               type="button"
               onClick={onStopSession}
-              className="inline-flex items-center gap-1.5 rounded-md border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-red-400 hover:border-red-500 hover:bg-red-500 hover:text-white transition-all shadow-md active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-vp-danger/40 bg-vp-danger/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-vp-danger hover:border-vp-danger hover:bg-vp-danger hover:text-vp-text transition-all shadow-md active:scale-95 cursor-pointer"
               title={t('Stop Workout')}
             >
               <Square size={13} className="fill-current" />
@@ -532,7 +535,7 @@ export const RecordingCockpit = ({
                 visual={<HrZoneBar currentHr={currentData.hr} maxHr={userProfile.maxHr} zoneTimes={zoneTimes} />}
                 isWaiting={!currentData.hr}
                 accentStyle={hrCardStyle}
-                spark={{ data: hrTrend, color: '#f05252' }}
+                spark={{ data: hrTrend, color: 'var(--color-vp-hr)' }}
                 badge={
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border border-current ${hrZoneColor}`}>
                     {hrZoneLabel}
@@ -561,7 +564,7 @@ export const RecordingCockpit = ({
                     <PowerGauge power={power} ftp={userProfile.ftp} weight={userProfile.weight} />
 
                     {/* Instantaneous Burn Rate */}
-                    <div className="flex items-center justify-between bg-black/25 px-2.5 py-1.5 rounded-lg border border-vp-border/40 text-xs font-mono">
+                    <div className="flex items-center justify-between bg-vp-bg/25 px-2.5 py-1.5 rounded-lg border border-vp-border/40 text-xs font-mono">
                       <div className="flex items-center gap-1.5 text-vp-calories font-bold">
                         <Flame size={13} />
                         <span>{burnRate} KCAL/HR</span>
@@ -574,7 +577,7 @@ export const RecordingCockpit = ({
                   </div>
                 }
                 isWaiting={!power}
-                spark={{ data: powerTrend, color: '#f5c542' }}
+                spark={{ data: powerTrend, color: 'var(--color-vp-power)' }}
                 badge={
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-vp-power/40 text-vp-power">
                     MAX {liveStats.maxPower || 0}W
@@ -642,12 +645,12 @@ export const RecordingCockpit = ({
 
                   {advisor.enabled && advisor.suggestedResistance !== null ? (
                     <div className="flex flex-col items-end gap-1">
-                      <div className="flex items-center gap-1.5 bg-white/[0.04] px-2.5 py-1 rounded-md border border-vp-border">
+                      <div className="flex items-center gap-1.5 bg-vp-accent/[0.04] px-2.5 py-1 rounded-md border border-vp-border">
                         <span className="text-[10px] font-mono text-vp-muted uppercase">{t('Target')}:</span>
                         <span className="font-mono text-lg font-black text-vp-accent">{advisor.suggestedResistance}%</span>
                       </div>
                       <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
-                        advisor.matched ? 'text-green-400' : 'text-yellow-400'
+                        advisor.matched ? 'text-vp-positive' : 'text-vp-warning'
                       }`}>
                         {advisor.matched ? `✓ ${t('Match!')}` : `↑ ${t('Adjust')}`}
                       </span>

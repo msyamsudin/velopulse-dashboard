@@ -33,14 +33,14 @@ export const TrendLineChart = ({
   const { t } = useI18n();
   return (
     <div className="mt-2 min-h-[260px] h-[clamp(260px,40vh,420px)] w-full">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/6 bg-black/20 px-4 py-2.5">
-        <div className="flex items-center gap-4 text-[10px] font-mono uppercase tracking-[0.16em] text-white/60">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vp-text/6 bg-vp-bg/20 px-4 py-2.5">
+        <div className="flex items-center gap-4 text-[10px] font-mono uppercase tracking-[0.16em] text-vp-text/60">
           <span>{t('{count} active periods', { count: activePeriods })}</span>
           <span>{t('line view')}</span>
           <span>{metricConfigByKey[primaryMetric].name}</span>
         </div>
         {peakPoint && (
-          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-white/50">
+          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-vp-text/50">
             {t('Peak')}: <span style={{ color: metricColor }} className="font-bold">{formatChartMetric(primaryMetric, Number(peakPoint[primaryMetric]) || 0)}</span> {unit} · {peakPoint.displayLabel} {peakPoint.subLabel}
           </div>
         )}
@@ -64,24 +64,24 @@ export const TrendLineChart = ({
               if (active && payload && payload.length) {
                 const point = payload[0].payload;
                 return (
-                  <div className="bg-[#1a1a1a] border border-white/10 px-4 py-3 rounded shadow-xl">
+                  <div className="bg-[#1a1a1a] border border-vp-text/10 px-4 py-3 rounded shadow-xl">
                     <div className="text-[10px] uppercase font-mono text-hw-muted mt-1">{point.displayLabel} {point.subLabel}</div>
                     <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 text-[10px] font-mono uppercase">
                       <div style={{ color: metricConfigByKey[primaryMetric].color }}>{metricConfigByKey[primaryMetric].name}</div>
-                      <div className="text-right text-white">
+                      <div className="text-right text-vp-text">
                         {formatChartMetric(primaryMetric, Number(point[primaryMetric]) || 0)}{' '}
                         <span className="text-[8px] opacity-40">{metricConfigByKey[primaryMetric].unit}</span>
                       </div>
-                      <div className="text-white/50">{t('Sessions')}</div>
-                      <div className="text-right text-white">{point.sessions}</div>
-                      <div className="text-white/50">{t('Distance')}</div>
-                      <div className="text-right text-white">{point.distance?.toFixed?.(1) ?? point.distance} <span className="text-[8px] opacity-40">km</span></div>
-                      <div className="text-white/50">{t('Duration')}</div>
-                      <div className="text-right text-white">{point.duration} <span className="text-[8px] opacity-40">min</span></div>
-                      <div className="text-white/50">{t('Calories')}</div>
-                      <div className="text-right text-white">{point.calories} <span className="text-[8px] opacity-40">kcal</span></div>
-                      <div className="text-white/50">{t('Cadence')}</div>
-                      <div className="text-right text-white">{point.cadence} <span className="text-[8px] opacity-40">rpm</span></div>
+                      <div className="text-vp-text/50">{t('Sessions')}</div>
+                      <div className="text-right text-vp-text">{point.sessions}</div>
+                      <div className="text-vp-text/50">{t('Distance')}</div>
+                      <div className="text-right text-vp-text">{point.distance?.toFixed?.(1) ?? point.distance} <span className="text-[8px] opacity-40">km</span></div>
+                      <div className="text-vp-text/50">{t('Duration')}</div>
+                      <div className="text-right text-vp-text">{point.duration} <span className="text-[8px] opacity-40">min</span></div>
+                      <div className="text-vp-text/50">{t('Calories')}</div>
+                      <div className="text-right text-vp-text">{point.calories} <span className="text-[8px] opacity-40">kcal</span></div>
+                      <div className="text-vp-text/50">{t('Cadence')}</div>
+                      <div className="text-right text-vp-text">{point.cadence} <span className="text-[8px] opacity-40">rpm</span></div>
                     </div>
                   </div>
                 );

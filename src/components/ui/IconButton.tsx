@@ -9,7 +9,7 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const toneClass: Record<IconButtonTone, string> = {
-  neutral: 'border-vp-border bg-white/[0.04] text-vp-muted hover:border-vp-border-strong hover:text-vp-text',
+  neutral: 'border-vp-border bg-vp-accent/[0.04] text-vp-muted hover:border-vp-border-strong hover:text-vp-text',
   primary: 'border-vp-accent/35 bg-vp-accent/10 text-vp-accent hover:border-vp-accent/60 hover:bg-vp-accent/15',
   danger: 'border-vp-danger/35 bg-vp-danger/10 text-vp-danger hover:border-vp-danger/60 hover:bg-vp-danger/15',
 };

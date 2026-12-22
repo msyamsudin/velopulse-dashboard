@@ -27,22 +27,22 @@ export const SummaryHeader = ({
   const { t } = useI18n();
 
   return (
-    <div className="sticky top-0 z-20 flex flex-col gap-3 rounded-xl border border-white/8 bg-vp-bg/92 px-4 py-3 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+    <div className="sticky top-0 z-20 flex flex-col gap-3 rounded-xl border border-vp-text/8 bg-vp-bg/92 px-4 py-3 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-hw-accent">
           {t('Summary')}
         </div>
-        <p className="mt-1 text-[11px] leading-relaxed text-white/60">{headline}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-vp-text/60">{headline}</p>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <span className="rounded-md border border-white/8 bg-white/[0.03] px-2 py-1 text-[9px] font-mono uppercase tracking-[0.12em] text-white/40">
+        <span className="rounded-md border border-vp-text/8 bg-vp-accent/[0.03] px-2 py-1 text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/40">
           {sessionCount} {t('sessions')} · {rangeLabel}
         </span>
         <div
           role="radiogroup"
           aria-label={t('Range')}
-          className="flex overflow-hidden rounded-lg border border-white/10 bg-black/20"
+          className="flex overflow-hidden rounded-lg border border-vp-text/10 bg-vp-bg/20"
         >
           {RANGE_OPTIONS.map(option => {
             const selected = summaryRange === option.value;
@@ -53,7 +53,7 @@ export const SummaryHeader = ({
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setSummaryRange(option.value)}
-                className={`vp-focus-ring px-2.5 py-2 text-[9px] font-mono font-bold uppercase tracking-widest transition-colors ${selected ? 'bg-white/10 text-white' : 'text-hw-muted hover:text-white'}`}
+                className={`vp-focus-ring px-2.5 py-2 text-[9px] font-mono font-bold uppercase tracking-widest transition-colors ${selected ? 'bg-vp-accent/10 text-vp-text' : 'text-hw-muted hover:text-vp-text'}`}
               >
                 {option.label}
               </button>

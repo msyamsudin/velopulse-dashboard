@@ -64,25 +64,25 @@ export const BestEfforts = ({ bestEfforts, onSelectSession }: BestEffortsProps) 
       title: 'Sustained power',
       icon: <Zap size={12} />,
       empty: 'No power data in this scope',
-      tone: 'bg-yellow-400/60',
+      tone: 'bg-vp-warning/60',
       rows: buildRows(power, 'power'),
     },
     {
       title: 'Fastest splits',
       icon: <Route size={12} />,
       empty: 'No distance data in this scope',
-      tone: 'bg-blue-400/60',
+      tone: 'bg-vp-info/60',
       rows: buildRows(distance, 'distance'),
     },
   ];
 
   return (
-    <section className="rounded-xl border border-white/8 bg-white/[0.025] px-4 py-3">
+    <section className="rounded-xl border border-vp-text/8 bg-vp-accent/[0.025] px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-hw-accent">
           {t('Best efforts')}
         </div>
-        <div className="text-[9px] font-mono uppercase tracking-[0.12em] text-white/30">
+        <div className="text-[9px] font-mono uppercase tracking-[0.12em] text-vp-text/30">
           {t('Sustained windows and fastest splits in the record scope')}
         </div>
       </div>
@@ -90,35 +90,35 @@ export const BestEfforts = ({ bestEfforts, onSelectSession }: BestEffortsProps) 
       <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
         {columns.map(column => (
           <div key={column.title}>
-            <div className="flex items-center gap-1.5 text-white/60">
+            <div className="flex items-center gap-1.5 text-vp-text/60">
               <span className="text-hw-muted">{column.icon}</span>
               <span className="text-[9px] font-mono uppercase tracking-[0.16em]">{t(column.title)}</span>
             </div>
 
             {column.rows.length === 0 ? (
-              <p className="mt-2 text-[10px] leading-4 text-white/35">{t(column.empty)}</p>
+              <p className="mt-2 text-[10px] leading-4 text-vp-text/35">{t(column.empty)}</p>
             ) : (
               <div className="mt-1.5 flex flex-col gap-0.5">
                 {column.rows.map(({ effort, valueText, unit, percent }) => {
                   const dateLabel = formatRecordDate(effort.date, locale);
                   const content = (
                     <>
-                      <span className="w-11 shrink-0 text-[9px] font-mono uppercase tracking-[0.1em] text-white/45">
+                      <span className="w-11 shrink-0 text-[9px] font-mono uppercase tracking-[0.1em] text-vp-text/45">
                         {t(effort.label)}
                       </span>
-                      <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/5">
+                      <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-vp-accent/5">
                         <span
                           className={`absolute inset-y-0 left-0 rounded-full ${column.tone}`}
                           style={{ width: `${percent}%` }}
                         />
                       </span>
-                      <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-white">
+                      <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-vp-text">
                         {valueText}
                       </span>
-                      <span className="w-4 shrink-0 text-[8px] font-mono uppercase tracking-[0.08em] text-white/35">
+                      <span className="w-4 shrink-0 text-[8px] font-mono uppercase tracking-[0.08em] text-vp-text/35">
                         {unit}
                       </span>
-                      <span className="w-[76px] shrink-0 text-right text-[8px] font-mono uppercase tracking-[0.06em] text-white/30">
+                      <span className="w-[76px] shrink-0 text-right text-[8px] font-mono uppercase tracking-[0.06em] text-vp-text/30">
                         {dateLabel}
                       </span>
                     </>
@@ -138,7 +138,7 @@ export const BestEfforts = ({ bestEfforts, onSelectSession }: BestEffortsProps) 
                       type="button"
                       onClick={() => onSelectSession(effort.sessionId)}
                       title={t('Open the session behind this record')}
-                      className="vp-focus-ring flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-white/[0.05]"
+                      className="vp-focus-ring flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-vp-accent/[0.05]"
                     >
                       {content}
                     </button>

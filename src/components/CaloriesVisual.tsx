@@ -17,9 +17,9 @@ export const CaloriesVisual = ({ power, calories }: CaloriesVisualProps) => {
   const isHighBurn = burnRate > 600;
   const isMediumBurn = burnRate > 300;
   
-  const activeColor = isHighBurn ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : 
-                      isMediumBurn ? 'bg-orange-500 shadow-[0_0_8px_#f97316]' : 
-                      burnRate > 50 ? 'bg-yellow-400 shadow-[0_0_5px_#facc15]' : 
+  const activeColor = isHighBurn ? 'bg-vp-danger shadow-[0_0_8px_var(--color-vp-danger)]' : 
+                      isMediumBurn ? 'bg-vp-warning shadow-[0_0_8px_var(--color-vp-warning)]' : 
+                      burnRate > 50 ? 'bg-vp-warning shadow-[0_0_5px_var(--color-vp-warning)]' : 
                       'bg-hw-muted shadow-none';
 
   // Calculate lit dots for the Heat Grid (1 dot = 10 Kcal)
@@ -40,13 +40,13 @@ export const CaloriesVisual = ({ power, calories }: CaloriesVisualProps) => {
       <div className="flex justify-between items-end px-1 gap-3">
         <div className="flex flex-col">
           <span className="text-[10px] font-mono text-hw-muted uppercase tracking-[0.18em]">Burn Rate</span>
-          <span className={`text-[16px] leading-none font-bold font-mono transition-colors ${isHighBurn ? 'text-red-500' : isMediumBurn ? 'text-orange-500' : 'text-yellow-400'}`}>
+          <span className={`text-[16px] leading-none font-bold font-mono transition-colors ${isHighBurn ? 'text-vp-danger' : 'text-vp-warning'}`}>
             {burnRate} <span className="text-[10px] font-normal opacity-60">KCAL/HR</span>
           </span>
         </div>
         <div className="flex flex-col items-end">
           <span className="text-[10px] font-mono text-hw-muted uppercase tracking-[0.18em]">Core Cycles</span>
-          <span className="text-[16px] leading-none font-bold font-mono text-white">
+          <span className="text-[16px] leading-none font-bold font-mono text-vp-text">
             x{cycleCount}
           </span>
         </div>
@@ -56,7 +56,7 @@ export const CaloriesVisual = ({ power, calories }: CaloriesVisualProps) => {
         {/* Burn Rate Pulse Background */}
         {(burnRate > 0) && (
           <motion.div 
-            className={`absolute inset-0 opacity-10 ${isHighBurn ? 'bg-red-500' : isMediumBurn ? 'bg-orange-500' : 'bg-yellow-400'}`}
+            className={`absolute inset-0 opacity-10 ${isHighBurn ? 'bg-vp-danger' : 'bg-vp-warning'}`}
             animate={{ opacity: [0.05, 0.15, 0.05] }}
             transition={{ repeat: Infinity, duration: Math.max(0.3, 2000 / burnRate), ease: "easeInOut" }}
           />

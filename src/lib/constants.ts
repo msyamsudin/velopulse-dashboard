@@ -7,21 +7,21 @@ export const APP_METADATA = {
 };
 
 export const HR_ZONES = [
-  { label: 'Z1', minPct: 0.5, maxPct: 0.6, color: 'text-hw-muted', bg: 'bg-hw-muted/10' },
-  { label: 'Z2', minPct: 0.6, maxPct: 0.7, color: 'text-green-400', bg: 'bg-green-400/10' },
-  { label: 'Z3', minPct: 0.7, maxPct: 0.8, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
-  { label: 'Z4', minPct: 0.8, maxPct: 0.9, color: 'text-orange-500', bg: 'bg-orange-500/10' },
-  { label: 'Z5', minPct: 0.9, maxPct: 1.0, color: 'text-red-500', bg: 'bg-red-500/10' },
+  { label: 'Z1', minPct: 0.5, maxPct: 0.6, color: 'text-vp-zone-1', bg: 'bg-vp-zone-1/10' },
+  { label: 'Z2', minPct: 0.6, maxPct: 0.7, color: 'text-vp-zone-2', bg: 'bg-vp-zone-2/10' },
+  { label: 'Z3', minPct: 0.7, maxPct: 0.8, color: 'text-vp-zone-3', bg: 'bg-vp-zone-3/10' },
+  { label: 'Z4', minPct: 0.8, maxPct: 0.9, color: 'text-vp-zone-4', bg: 'bg-vp-zone-4/10' },
+  { label: 'Z5', minPct: 0.9, maxPct: 1.0, color: 'text-vp-zone-5', bg: 'bg-vp-zone-5/10' },
 ];
 
 export const POWER_ZONES = [
-  { label: 'Z1', name: 'Recovery', minPct: 0, maxPct: 0.55, color: 'bg-hw-muted', shadow: 'shadow-hw-muted/50' },
-  { label: 'Z2', name: 'Endurance', minPct: 0.55, maxPct: 0.75, color: 'bg-blue-400', shadow: 'shadow-blue-400/50' },
-  { label: 'Z3', name: 'Tempo', minPct: 0.75, maxPct: 0.90, color: 'bg-green-400', shadow: 'shadow-green-400/50' },
-  { label: 'Z4', name: 'Threshold', minPct: 0.90, maxPct: 1.05, color: 'bg-yellow-400', shadow: 'shadow-yellow-400/50' },
-  { label: 'Z5', name: 'VO2 Max', minPct: 1.05, maxPct: 1.20, color: 'bg-orange-500', shadow: 'shadow-orange-500/50' },
-  { label: 'Z6', name: 'Anaerobic', minPct: 1.20, maxPct: 1.50, color: 'bg-red-500', shadow: 'shadow-red-500/50' },
-  { label: 'Z7', name: 'Neuro', minPct: 1.50, maxPct: 2.00, color: 'bg-purple-500', shadow: 'shadow-purple-500/50' },
+  { label: 'Z1', name: 'Recovery', minPct: 0, maxPct: 0.55, color: 'bg-vp-dim', shadow: 'shadow-vp-dim/50' },
+  { label: 'Z2', name: 'Endurance', minPct: 0.55, maxPct: 0.75, color: 'bg-vp-zone-1', shadow: 'shadow-vp-zone-1/50' },
+  { label: 'Z3', name: 'Tempo', minPct: 0.75, maxPct: 0.90, color: 'bg-vp-zone-2', shadow: 'shadow-vp-zone-2/50' },
+  { label: 'Z4', name: 'Threshold', minPct: 0.90, maxPct: 1.05, color: 'bg-vp-zone-3', shadow: 'shadow-vp-zone-3/50' },
+  { label: 'Z5', name: 'VO2 Max', minPct: 1.05, maxPct: 1.20, color: 'bg-vp-zone-4', shadow: 'shadow-vp-zone-4/50' },
+  { label: 'Z6', name: 'Anaerobic', minPct: 1.20, maxPct: 1.50, color: 'bg-vp-zone-5', shadow: 'shadow-vp-zone-5/50' },
+  { label: 'Z7', name: 'Neuro', minPct: 1.50, maxPct: 2.00, color: 'bg-vp-zone-6', shadow: 'shadow-vp-zone-6/50' },
 ];
 
 /** Safe maxHr — prevents division-by-zero throughout the app */

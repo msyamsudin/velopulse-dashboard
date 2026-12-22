@@ -34,7 +34,7 @@ export const MasterLock = ({ password, setPassword, onUnlock, error, isUnlocking
             autoComplete="new-password"
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onUnlock()}
-            className="vp-focus-ring w-full rounded-lg border border-vp-border bg-white/[0.035] p-3 pr-11 text-center font-mono text-vp-text outline-none transition-colors placeholder:text-vp-dim focus:border-vp-accent/50"
+            className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-accent/[0.035] p-3 pr-11 text-center font-mono text-vp-text outline-none transition-colors placeholder:text-vp-dim focus:border-vp-accent/50"
           />
           <button
             type="button"

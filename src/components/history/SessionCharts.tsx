@@ -259,7 +259,7 @@ export const SessionCharts = ({ sessions, maxHr, onSelectSession }: SessionChart
 
   return (
     <div className="pb-8">
-      <div className="rounded-lg border border-vp-border bg-white/[0.03] p-4">
+      <div className="rounded-lg border border-vp-border bg-vp-accent/[0.03] p-4">
         <div className="mb-4 flex flex-col gap-3 border-b border-vp-border pb-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-vp-accent/10 border border-vp-accent/25 shrink-0">
@@ -280,10 +280,10 @@ export const SessionCharts = ({ sessions, maxHr, onSelectSession }: SessionChart
           </div>
         </div>
 
-        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-vp-border bg-black/20 p-2.5">
+        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-vp-border bg-vp-bg/20 p-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-14 shrink-0 text-[8px] font-mono uppercase tracking-[0.2em] text-vp-muted">{t('Metric')}</div>
-            <div className="grid min-w-[320px] flex-1 grid-cols-6 overflow-hidden rounded-lg border border-vp-border bg-black/40 sm:max-w-md">
+            <div className="grid min-w-[320px] flex-1 grid-cols-6 overflow-hidden rounded-lg border border-vp-border bg-vp-bg/40 sm:max-w-md">
               {SESSION_METRICS.map(option => (
                 <button
                   key={option.value}
@@ -298,10 +298,10 @@ export const SessionCharts = ({ sessions, maxHr, onSelectSession }: SessionChart
               ))}
             </div>
           </div>
-          <div className="h-px bg-white/6" />
+          <div className="h-px bg-vp-accent/6" />
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-14 shrink-0 text-[8px] font-mono uppercase tracking-[0.2em] text-vp-muted">{t('Range')}</div>
-            <div className="grid min-w-[220px] flex-1 grid-cols-5 overflow-hidden rounded-lg border border-vp-border bg-black/40 sm:max-w-xs">
+            <div className="grid min-w-[220px] flex-1 grid-cols-5 overflow-hidden rounded-lg border border-vp-border bg-vp-bg/40 sm:max-w-xs">
               {RANGE_OPTIONS.map(option => (
                 <button
                   key={option.value}
@@ -354,23 +354,23 @@ export const SessionCharts = ({ sessions, maxHr, onSelectSession }: SessionChart
                   const config = metricConfigByKey[metric];
                   const dayHasAchievements = day.sessions.some(s => s.hasAchievement);
                   return (
-                    <div className="min-w-[220px] rounded-lg border border-white/10 bg-[#1a1a1a] px-4 py-3 shadow-xl">
+                    <div className="min-w-[220px] rounded-lg border border-vp-text/10 bg-[#1a1a1a] px-4 py-3 shadow-xl">
                       <div className="flex items-center justify-between gap-4">
                         <span className="text-[10px] font-mono uppercase tracking-widest text-vp-muted">{day.fullLabel}</span>
-                        <span className="text-[9px] font-mono uppercase tracking-widest text-white/40">
+                        <span className="text-[9px] font-mono uppercase tracking-widest text-vp-text/40">
                           {day.sessions.length} {t('sessions')}
                         </span>
                       </div>
 
                       {dayHasAchievements && (
-                        <div className="mt-2 mb-1 p-2 rounded bg-amber-400/10 border border-amber-400/30">
-                          <div className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest font-bold text-amber-300">
+                        <div className="mt-2 mb-1 p-2 rounded bg-vp-warning/10 border border-vp-warning/30">
+                          <div className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest font-bold text-vp-warning">
                             <Trophy size={10} />
                             {t('Achievements Recorded')}
                           </div>
                           <div className="mt-1 space-y-0.5">
                             {day.sessions.flatMap(s => s.achievementLabels).map((lbl, i) => (
-                              <div key={i} className="text-[9px] font-mono text-amber-100 flex items-center gap-1">
+                              <div key={i} className="text-[9px] font-mono text-vp-warning flex items-center gap-1">
                                 <span>•</span> {lbl}
                               </div>
                             ))}
@@ -383,21 +383,21 @@ export const SessionCharts = ({ sessions, maxHr, onSelectSession }: SessionChart
                           const value = resolveSessionMetric(session, metric);
                           return (
                             <div key={session.id} className="flex items-center justify-between gap-4 text-[10px] font-mono uppercase">
-                              <span className="flex items-center gap-1.5 text-white/70">
+                              <span className="flex items-center gap-1.5 text-vp-text/70">
                                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: session.fill }} />
                                 <span>{session.timeLabel}</span>
                                 <span className="text-[8px] opacity-50">{t(session.quality)}</span>
                                 {session.hasAchievement && <span className="text-[9px]">🏆</span>}
                               </span>
-                              <span className="text-right text-white">
+                              <span className="text-right text-vp-text">
                                 {metric === 'distance' ? session.distanceKm.toFixed(2) : metric === 'duration' ? formatDuration(session.duration) : metric === 'trimp' ? Math.round(session.trimp) : Math.round(value)} <span className="text-[8px] opacity-40">{config.unit}</span>
                               </span>
                             </div>
                           );
                         })}
-                        <div className="mt-1 flex items-center justify-between gap-4 border-t border-white/10 pt-1.5 text-[10px] font-mono uppercase">
-                          <span className="text-white/50">{t('Total')}</span>
-                          <span className="text-right font-bold text-white">
+                        <div className="mt-1 flex items-center justify-between gap-4 border-t border-vp-text/10 pt-1.5 text-[10px] font-mono uppercase">
+                          <span className="text-vp-text/50">{t('Total')}</span>
+                          <span className="text-right font-bold text-vp-text">
                             {formatDayValue(day.sessions, metric)} <span className="text-[8px] font-normal opacity-40">{config.unit}</span>
                           </span>
                         </div>
@@ -466,8 +466,8 @@ export const SessionCharts = ({ sessions, maxHr, onSelectSession }: SessionChart
               </span>
             ))}
           </div>
-          <div className="flex items-center gap-2 text-[9px] font-mono text-amber-300 uppercase tracking-widest">
-            <Trophy size={11} className="text-amber-400" />
+          <div className="flex items-center gap-2 text-[9px] font-mono text-vp-warning uppercase tracking-widest">
+            <Trophy size={11} className="text-vp-warning" />
             <span>{t('Gold Border = Milestone / Record')}</span>
           </div>
         </div>
