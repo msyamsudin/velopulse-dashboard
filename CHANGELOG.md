@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0](https://github.com/msyamsudin/velopulse-dashboard/compare/v0.7.0...v0.8.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** satukan palet ke token tema Tenang Hitam ([86f3f3d](https://github.com/msyamsudin/velopulse-dashboard/commit/86f3f3d7c2f95c57fb7f00a8021e5de4d6c1eb27))
+
+
+### Documentation
+
+* **readme:** tambahkan langkah salin .env.example ([fdb66b6](https://github.com/msyamsudin/velopulse-dashboard/commit/fdb66b62f1482400787542717ece73da0942f8fb))
+
+
+### Code Refactoring
+
+* **config:** jadikan env satu-satunya sumber konfigurasi ([865b6ec](https://github.com/msyamsudin/velopulse-dashboard/commit/865b6ec0539554427ff88f0f215d1128362b4769))
+* **debug:** hapus widget tes simpan dan log debug ([7faf341](https://github.com/msyamsudin/velopulse-dashboard/commit/7faf341d8c74b1e8f016a73956c70408b04cdb06))
+* **debug:** sederhanakan kelas tombol demo ([a97b92d](https://github.com/msyamsudin/velopulse-dashboard/commit/a97b92d83f87da79aea7f0327f004729aeeb3fc0))
+
 ## [0.7.0](https://github.com/msyamsudin/velopulse-dashboard/compare/v0.6.0...v0.7.0) (2026-11-05)
 
 
