@@ -70,18 +70,28 @@ mengacu pada `auth.uid()`.
     aktifkan provider **Email**. Nyalakan **"Enable Sign ups"** jika ingin
     pengguna bisa mendaftar sendiri dari layar login.
 2.  Jalankan file [`supabase/schema.sql`](supabase/schema.sql) di
-    **Supabase Dashboard > SQL Editor** (aman dijalankan ulang). Berkas itu
-    dihasilkan dari migrasi bertimestamp di `supabase/migrations/` — baca
-    [`supabase/README.md`](supabase/README.md) sebelum mengubah skema.
-3.  Buka aplikasi → layar **Masuk** akan muncul. Daftar dengan email pertama
-    kali, lalu masuk. Data latihan lama (yang dibuat sebelum migrasi auth)
-    otomatis di-claim ke akun Anda — tidak perlu backfill manual.
+    **Supabase Dashboard > SQL Editor** (aman dijalankan ulang). Langkah ini
+    wajib untuk **proyek baru maupun proyek lama**:
+    - **Proyek baru:** membuat tabel `workouts` dan `profiles`, index,
+      constraint, trigger, function, serta policy RLS yang dibutuhkan aplikasi.
+      Tanpa langkah ini aplikasi belum bisa membaca atau menulis data.
+    - **Proyek lama:** menyelaraskan skema ke versi terbaru dan menghapus policy
+      `anon` lama.
+
+    Berkas itu dihasilkan dari migrasi bertimestamp di `supabase/migrations/` —
+    baca [`supabase/README.md`](supabase/README.md) sebelum mengubah skema.
+3.  Buka aplikasi → layar **Masuk** akan muncul. Daftar dengan email lalu masuk.
+    - **Pengguna baru:** akun langsung dipakai; tidak ada data lama yang perlu
+      diklaim.
+    - **Proyek lama:** data latihan yang dibuat sebelum migrasi auth
+      (`user_id IS NULL`) otomatis di-claim ke akun yang masuk — tidak perlu
+      backfill manual.
 4.  Tombol **"Lanjutkan tanpa akun"** dipakai untuk mode lokal: data tetap di
     perangkat dan disinkronkan setelah Anda masuk.
 
-Catatan: sebelum migrasi ini, tabel `workouts` dibuka untuk role `anon`.
-`schema.sql` menghapus policy anon tersebut, jadi tanpa login cloud tidak lagi
-bisa dibaca/diubah oleh siapa pun.
+Catatan untuk proyek lama: sebelum migrasi auth, tabel `workouts` dibuka untuk
+role `anon`. `schema.sql` menghapus policy anon tersebut, jadi tanpa login cloud
+tidak lagi bisa dibaca/diubah oleh siapa pun.
 
 ### Menjalankan Secara Lokal
 
