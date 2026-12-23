@@ -135,7 +135,7 @@ export function classifySupabaseError(err: unknown): SupabaseErrorInfo {
       code: 'INVALID_CREDENTIALS',
       kind: 'auth',
       message,
-      userMessage: 'The Supabase URL or publishable key is invalid. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.',
+      userMessage: 'The Supabase URL or publishable key is invalid. Check NEXT_PUBLIC_SUPABASE_URL (full https:// Project URL, without /rest/v1) and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.',
       retryable: true,
     };
   }
@@ -145,7 +145,7 @@ export function classifySupabaseError(err: unknown): SupabaseErrorInfo {
       code: 'NOT_CONFIGURED',
       kind: 'config',
       message,
-      userMessage: 'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.',
+      userMessage: 'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL (full https:// Project URL, without /rest/v1) and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.',
       retryable: true,
     };
   }

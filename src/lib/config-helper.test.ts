@@ -55,4 +55,30 @@ describe('config-helper', () => {
     expect(readPublicSupabaseConfig()).toBeNull();
     expect(isSystemConfigured().missingFields).toContain('NEXT_PUBLIC_SUPABASE_URL');
   });
+
+  it('rejects a URL missing the https:// scheme', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+
+    expect(readPublicSupabaseConfig()).toBeNull();
+    expect(isSystemConfigured().missingFields).toContain('NEXT_PUBLIC_SUPABASE_URL');
+  });
+
+  it('rejects a Project URL with an API path suffix', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://project.supabase.co/rest/v1';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+
+    expect(readPublicSupabaseConfig()).toBeNull();
+    expect(isSystemConfigured().missingFields).toContain('NEXT_PUBLIC_SUPABASE_URL');
+  });
+
+  it('accepts a Project URL with a trailing slash', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://project.supabase.co/';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+
+    expect(readPublicSupabaseConfig()).toEqual({
+      url: 'https://project.supabase.co/',
+      key: 'sb_publishable_test',
+    });
+  });
 });

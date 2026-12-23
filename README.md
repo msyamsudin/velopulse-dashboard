@@ -34,9 +34,19 @@ VeloPulse adalah dashboard fitness untuk memvisualisasikan data saat latihan.
 
     ```env
     # Konfigurasi Supabase
-    NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+    NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_publishable_key
     ```
+
+    - `NEXT_PUBLIC_SUPABASE_URL` harus **Project URL lengkap** yang diawali
+      `https://`, misalnya `https://abcdefghijklmnop.supabase.co`. Jangan hanya
+      menulis `abcdefghijklmnop.supabase.co` atau `project.supabase.co`, dan
+      jangan menambahkan akhiran seperti `/rest/v1`. URL tanpa `https://` akan
+      ditolak aplikasi.
+    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` diisi **publishable key**
+      (`sb_publishable_...`), bukan anon key JWT lama dan bukan secret key
+      (`sb_secret_...`).
+    - Jangan mengapit nilai dengan tanda kutip atau menambahkan spasi.
 
     Nilai `NEXT_PUBLIC_*` dibaca saat build. Setelah mengubah `.env`, jalankan
     ulang build (`pnpm run build`) lalu restart aplikasi; restart saja tidak cukup.
@@ -45,9 +55,10 @@ VeloPulse adalah dashboard fitness untuk memvisualisasikan data saat latihan.
 
 #### 1. Supabase
 1.  Buat project baru di [Supabase.com](https://supabase.com/).
-2.  Buka **Project Settings** > **API Keys** untuk menemukan URL dan
-    **Publishable key** (`sb_publishable_...`). Jangan memakai secret key
-    (`sb_secret_...`) di sisi klien.
+2.  Salin **Project URL** (`https://<project-ref>.supabase.co`) dari
+    **Project Settings > Data API**, lalu salin **Publishable key**
+    (`sb_publishable_...`) dari **Project Settings > API Keys**. Jangan memakai
+    secret key (`sb_secret_...`) di sisi klien.
 
 #### 2. Supabase Auth (login email/password)
 

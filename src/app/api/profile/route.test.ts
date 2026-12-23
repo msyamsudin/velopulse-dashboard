@@ -19,6 +19,7 @@ vi.mock('@/lib/profile-helper', () => ({
 
 vi.mock('@/lib/config-helper', () => ({
   getAppConfig: mocks.getAppConfig,
+  isValidSupabaseProjectUrl: (url: string) => url.startsWith('https://'),
 }));
 
 vi.mock('@supabase/supabase-js', () => ({
