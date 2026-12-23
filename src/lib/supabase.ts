@@ -6,7 +6,7 @@ let supabaseClient: SupabaseClient | null = null;
 
 /**
  * Returns a Supabase client from the public env vars, or null when the URL or
- * anon key is missing/invalid. `NEXT_PUBLIC_*` values are inlined at build
+ * publishable key is missing/invalid. `NEXT_PUBLIC_*` values are inlined at build
  * time, so this works on both client and server.
  */
 export const getSupabaseClient = async (): Promise<SupabaseClient | null> => {
@@ -15,7 +15,7 @@ export const getSupabaseClient = async (): Promise<SupabaseClient | null> => {
   const config = readPublicSupabaseConfig();
   if (!config) {
     console.warn(
-      '[Supabase] URL or anon key is empty/invalid. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.',
+      '[Supabase] URL or publishable key is empty/invalid. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.',
       buildLogTag()
     );
     return null;

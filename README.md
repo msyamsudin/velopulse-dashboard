@@ -35,7 +35,7 @@ VeloPulse adalah dashboard fitness untuk memvisualisasikan data saat latihan.
     ```env
     # Konfigurasi Supabase
     NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-    NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
     ```
 
     Nilai `NEXT_PUBLIC_*` dibaca saat build. Setelah mengubah `.env`, jalankan
@@ -45,7 +45,9 @@ VeloPulse adalah dashboard fitness untuk memvisualisasikan data saat latihan.
 
 #### 1. Supabase
 1.  Buat project baru di [Supabase.com](https://supabase.com/).
-2.  Buka **Project Settings** > **API** untuk menemukan URL dan Anon Key.
+2.  Buka **Project Settings** > **API Keys** untuk menemukan URL dan
+    **Publishable key** (`sb_publishable_...`). Jangan memakai secret key
+    (`sb_secret_...`) di sisi klien.
 
 #### 2. Supabase Auth (login email/password)
 
@@ -106,7 +108,7 @@ pnpm run schema:check                        # pastikan schema.sql sinkron denga
 ## Konfigurasi Aplikasi
 
 Konfigurasi Supabase hanya berasal dari environment variable:
-`NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` di `.env`.
+`NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` di `.env`.
 Settings > System hanya menampilkan status koneksi (read-only) dan petunjuk
 pengisian `.env`.
 
