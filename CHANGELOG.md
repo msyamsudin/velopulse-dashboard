@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0](https://github.com/msyamsudin/velopulse-dashboard/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* **supabase:** migrasikan klien ke publishable key ([6b67004](https://github.com/msyamsudin/velopulse-dashboard/commit/6b6700420b8e154c02e0e16b649a4513e6e8d8d2))
+
 ## [0.8.0](https://github.com/msyamsudin/velopulse-dashboard/compare/v0.7.0...v0.8.0) (2026-12-22)
 
 
