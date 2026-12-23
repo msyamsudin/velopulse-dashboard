@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { getAppConfig } from './config-helper';
+import { getAppConfig, isValidSupabaseProjectUrl } from './config-helper';
 import { classifySupabaseError } from './supabase-errors';
 import { buildLogTag } from './version';
 
@@ -12,8 +12,8 @@ const SUPABASE_FETCH_TIMEOUT_MS = 10_000;
 export const getServerSupabase = (accessToken: string): SupabaseClient => {
   const config = getAppConfig();
   const url = config.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = config.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-  if (!url || !key) throw new Error('Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.');
+  const key = config.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
+  if (!isValidSupabaseProjectUrl(url) || !key) throw new Error('Supabase is not configured. Set a full https:// NEXT_PUBLIC_SUPABASE_URL (without /rest/v1) and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.');
   return createClient(url, key, {
     global: {
       headers: { Authorization: `Bearer ${accessToken}` },

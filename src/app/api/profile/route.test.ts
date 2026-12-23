@@ -19,6 +19,7 @@ vi.mock('@/lib/profile-helper', () => ({
 
 vi.mock('@/lib/config-helper', () => ({
   getAppConfig: mocks.getAppConfig,
+  isValidSupabaseProjectUrl: (url: string) => url.startsWith('https://'),
 }));
 
 vi.mock('@supabase/supabase-js', () => ({
@@ -53,7 +54,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getAppConfig.mockReturnValue({
     NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co',
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   });
   mocks.getUserProfile.mockReturnValue({
     age: 0, maxHr: 190, ftp: 0, weight: 0, restingHr: 0,

@@ -1,68 +1,61 @@
-# Database schema
+# Skema database
 
-Supabase is the only stateful dependency, so its schema is versioned like code.
+[`schema.sql`](./schema.sql) adalah berkas SQL tunggal untuk menyiapkan database
+pada proyek Supabase baru. Jalankan seluruh isinya di **Supabase Dashboard >
+SQL Editor**. Semua pernyataan idempoten, jadi aman dijalankan ulang.
 
-## Layout
+## Tabel `public.workouts`
 
-```
-supabase/
-  migrations/   # source of truth — one file per change, timestamp-prefixed
-  schema.sql    # GENERATED bundle of every migration, for the SQL Editor
-```
+Satu baris mewakili satu sesi latihan yang dimiliki satu akun.
 
-`schema.sql` is assembled by `scripts/build-schema.mjs` and verified in CI
-(`pnpm run schema:check`). **Never edit it by hand** — the next build overwrites
-it. It exists only because this project is deployed by pasting one file into
-**Supabase Dashboard > SQL Editor**.
+| Kolom | Tipe | Keterangan |
+| --- | --- | --- |
+| `id` | `uuid` | Primary key, default `gen_random_uuid()` |
+| `user_id` | `uuid` | Pemilik baris dari `auth.users` |
+| `session_start_time` | `timestamptz` | Waktu mulai sesi, wajib |
+| `duration` | `integer` | Durasi dalam detik, default `0` |
+| `stats` | `jsonb` | Ringkasan metrik sesi, default `{}` |
+| `history` | `jsonb` | Sampel telemetri sesi, default `[]` |
+| `synced_to_google` | `boolean` | Penanda sinkronisasi Google, default `false` |
+| `created_at` | `timestamptz` | Waktu pembuatan baris, default `now()` |
+| `source_session_id` | `text` | ID sesi lokal yang stabil untuk mencegah sesi tertukar saat sinkronisasi |
 
-## Applying migrations
+Index tersedia untuk `session_start_time`, `user_id`, dan `source_session_id`.
+RLS aktif; hanya role `authenticated` yang dapat mengakses baris sesuai
+kepemilikan `user_id = auth.uid()`.
 
-**Without the Supabase CLI (current setup)**
+## Tabel `public.profiles`
 
-1. Open the project in the Supabase dashboard.
-2. Go to **SQL Editor**.
-3. Paste the whole of [`schema.sql`](./schema.sql) and run it.
+Profil latihan per akun. Setiap akun memiliki paling banyak satu baris.
 
-Every statement is idempotent, so re-running the bundle is safe.
+| Kolom | Tipe | Default | Aturan |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `gen_random_uuid()` | Primary key |
+| `user_id` | `uuid` | — | Unik, referensi `auth.users(id)` dengan `on delete cascade` |
+| `age` | `integer` | `0` | `0` atau `10`–`100` |
+| `max_hr` | `integer` | `190` | `0` atau `100`–`230` |
+| `max_hr_source` | `text` | `'auto'` | `'auto'` atau `'manual'` |
+| `ftp` | `integer` | `0` | `0`–`2000` |
+| `weight` | `numeric` | `0` | `0` atau `20`–`300` kg |
+| `resting_hr` | `integer` | `0` | `0` atau `25`–`120`, dan di bawah `max_hr` bila `max_hr` terisi |
+| `updated_at` | `timestamptz` | `now()` | Diperbarui otomatis oleh trigger `profiles_touch_updated_at` |
 
-**With the Supabase CLI (optional)**
+RLS aktif; role `authenticated` dapat membaca, menambah, dan memperbarui baris
+miliknya sendiri (`user_id = auth.uid()`). Penghapusan baris mengikuti penghapusan
+akun di `auth.users`.
 
-```bash
-supabase link --project-ref <your-project-ref>
-supabase db push
-```
+## Fungsi
 
-## Adding a migration
+- `public.touch_profiles_updated_at()` — trigger yang mengisi `updated_at` setiap
+  baris `profiles` diperbarui.
+- `public.claim_my_orphan_profile()` — menautkan satu profil yang belum memiliki
+  pemilik ke akun aktif; hanya dapat dipanggil role `authenticated`.
+- `public.orphan_profile_available()` — mengembalikan boolean apakah ada profil
+  tanpa pemilik; hanya dapat dipanggil role `authenticated`.
 
-1. Create `supabase/migrations/<YYYYMMDDHHmmss>_<snake_case_description>.sql`.
-   The timestamp must sort after the previous migration — that ordering is the
-   whole mechanism, so never reuse or reorder one.
-2. Write idempotent SQL (`create table if not exists`, `drop policy if exists`,
-   …). A migration that fails halfway leaves the project in a state no one can
-   reproduce.
-3. Regenerate the bundle:
+## Mengubah skema
 
-   ```bash
-   pnpm run schema:build
-   ```
-
-4. Commit the migration **and** the regenerated `schema.sql` together.
-
-## Current migrations
-
-| Migration | Change |
-| --- | --- |
-| `20260524000000_baseline_workouts.sql` | Baseline `workouts` table, reconstructed from the app code |
-| `20260818131159_workouts_user_scoping.sql` | Per-user ownership: `user_id`, RLS policies, orphan-row claiming |
-| `20261015000000_profiles_user_scoping.sql` | Profil cloud per akun dengan `user_id` dan policy RLS sendiri |
-| `20261015000100_workouts_source_session_id.sql` | ID sesi lokal yang stabil untuk mencegah sesi bertimestamp sama tertukar |
-| `20261016000000_profiles_claim_orphan.sql` | Klaim profil lama dan pulihkan profil lokal saat pengguna masuk |
-| `20261024000000_profiles_columns.sql` | Kolom `resting_hr` dan `max_hr_source`, constraint rentang, serta trigger `updated_at` |
-| `20261024000100_profiles_orphan_availability.sql` | Fungsi `orphan_profile_available()` untuk menawarkan klaim profil tanpa membocorkan isinya |
-
-## A note on the baseline
-
-The `workouts` table was created by hand in the dashboard before migrations
-existed, so the baseline is a reconstruction from the columns the app reads and
-writes rather than a verbatim dump. It is a no-op on the live project; its value
-is that a fresh project now converges on the same shape.
+`schema.sql` dihasilkan oleh `scripts/build-schema.mjs` dari
+`supabase/migrations/`. Jangan menyunting `schema.sql` secara manual: tambahkan
+migrasi baru, jalankan `pnpm run schema:build`, lalu verifikasi dengan
+`pnpm run schema:check`.

@@ -47,7 +47,7 @@ const getProbeClient = (url: string, key: string): SupabaseClient => {
  * Lightweight probe that distinguishes the failure modes the UI cares about:
  *  - config is missing entirely (env vars not set),
  *  - the app has no network connection,
- *  - Supabase itself is unreachable / paused / rejecting the anon key.
+ *  - Supabase itself is unreachable / paused / rejecting the publishable key.
  */
 export const probeCloudStatus = async (): Promise<CloudStatus> => {
   const controller = new AbortController();

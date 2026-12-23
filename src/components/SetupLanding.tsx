@@ -74,7 +74,7 @@ export const SetupLanding = ({
                 </h1>
                 <p className="text-hw-muted text-sm leading-relaxed max-w-md">
                   {t(needsSystemSetup
-                    ? 'This app needs a one-time connection to its Supabase project. The app manager can find the project URL and anon key in Supabase Project Settings > API.'
+                    ? 'This app needs a one-time connection to its Supabase project. The app manager can find the Project URL (https://<project-ref>.supabase.co) under Project Settings > Data API and the publishable key under API Keys.'
                     : 'Your profile could not be loaded. Check the message below, then retry the connection or contact the app manager.')}
                 </p>
               </div>
@@ -85,7 +85,7 @@ export const SetupLanding = ({
                     {t('What to do next')}
                   </p>
                   <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-hw-text/80">
-                    <li>{t('Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env, then rebuild the app.')}</li>
+                    <li>{t('Set NEXT_PUBLIC_SUPABASE_URL (full https:// Project URL, without /rest/v1) and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env, then rebuild the app.')}</li>
                     <li>{t('Reload this page; the sign-in screen opens next.')}</li>
                   </ol>
                 </div>

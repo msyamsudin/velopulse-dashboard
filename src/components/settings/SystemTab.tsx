@@ -20,7 +20,7 @@ export const SystemTab = () => {
         <div role="status" className="rounded-lg border border-vp-info/25 bg-vp-info/5 p-4">
           <p className="text-xs font-semibold text-vp-text">{t('Supabase configuration')}</p>
           <p className="mt-1 text-[11px] leading-relaxed text-vp-muted">
-            {t('Supabase URL and anon key come from environment variables. Edit .env, then rebuild the app.')}
+            {t('Supabase URL (full https:// Project URL) and publishable key come from environment variables. Edit .env, then rebuild the app.')}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px]">
             {configured ? (
