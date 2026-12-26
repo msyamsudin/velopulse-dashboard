@@ -854,6 +854,11 @@ const id: Record<string, string> = {
   'From {count} entries on this device': 'Dari {count} entri di perangkat ini',
   'at {weight} kg': 'pada {weight} kg',
 
+  'Edwards TRIMP': 'Edwards TRIMP',
+  'Live Telemetry': 'Telemetri Langsung',
+  'Max Power': 'Daya Maksimum',
+  'Now': 'Kini',
+
   // Build identity (footer + Settings > System)
   'Version': 'Versi',
   'Commit': 'Commit',

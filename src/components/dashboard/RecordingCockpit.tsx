@@ -14,6 +14,7 @@ import { useBluetoothStore } from '@/store/useBluetoothStore';
 import { useResistancePlanStore } from '@/store/useResistancePlanStore';
 import { useWorkoutStore, type LiveWorkoutStats, type WorkoutSession } from '@/store/useWorkoutStore';
 import { formatDistanceMeters } from '@/utils/formatters';
+import { LiveTelemetryDualChart } from './LiveTelemetryDualChart';
 import { RecordPacerPanel } from './RecordPacerPanel';
 
 interface RecordingCockpitProps {
@@ -78,16 +79,10 @@ const HRV_READINESS_LABELS: Record<string, string> = {
   recovered: 'Recovered',
 };
 
-const HR_CARD_AURAS = [
-  { color: 'var(--color-vp-zone-1)', borderAlpha: 0.35, bgAlpha: 4 },
-  { color: 'var(--color-vp-zone-2)', borderAlpha: 0.5, bgAlpha: 6 },
-  { color: 'var(--color-vp-zone-3)', borderAlpha: 0.5, bgAlpha: 6 },
-  { color: 'var(--color-vp-zone-4)', borderAlpha: 0.55, bgAlpha: 7 },
-  { color: 'var(--color-vp-zone-5)', borderAlpha: 0.6, bgAlpha: 8 },
-];
-
-const withAlpha = (color: string, percent: number) =>
-  `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+const HR_CARD_STYLE_FLAT: CSSProperties = {
+  backgroundColor: '#0b0b0d',
+  borderColor: '#1e1e22',
+};
 
 /**
  * Main Engine Card (Hero telemetry card for HR and Power)
@@ -110,45 +105,46 @@ const MainEngineCard = ({
 
   return (
     <section
-      className={`vp-panel-raised flex-1 min-h-[260px] flex flex-col justify-between transition-all duration-300 ${
-        isWaiting ? 'opacity-70' : ''
+      className={`rounded-xl border border-[#1e1e22] bg-[#0b0b0d] flex flex-col justify-between p-4 transition-colors duration-200 ${
+        isWaiting ? 'opacity-75' : ''
       }`}
       style={accentStyle}
     >
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 pb-2 border-b border-vp-border/40">
-        <div className="font-mono text-xs uppercase tracking-[0.18em] text-vp-muted flex items-center gap-2">
-          <span className={`${colorClass} animate-pulse`}>{icon}</span>
+      <div className="flex items-center justify-between gap-4 pb-2 border-b border-[#1e1e22]">
+        <div className="font-mono text-xs uppercase tracking-[0.18em] text-neutral-400 flex items-center gap-2">
+          <span className={colorClass}>{icon}</span>
           <span>{label}</span>
           {badge}
         </div>
         <div className="text-right">
-          <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-vp-muted">{subLabel}</div>
-          <div className={`text-sm md:text-base font-bold font-mono ${colorClass}`}>{subValue}</div>
+          <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-neutral-500">{subLabel}</div>
+          <div className={`text-xs md:text-sm font-bold font-mono ${colorClass}`}>{subValue}</div>
         </div>
       </div>
 
-      {/* Hero Value Display */}
-      <div className="my-auto py-2 flex flex-col items-center justify-center text-center">
-        <div className={`font-mono text-[clamp(3.5rem,7vw,6rem)] leading-none font-black tracking-tight tabular-nums ${colorClass}`}>
-          {value}
-          {unit && <span className="ml-2 text-lg md:text-2xl font-normal text-vp-muted align-baseline">{unit}</span>}
+      {/* Horizontal Split: Angka Utama (kiri) + Visual & Sparkline (kanan) */}
+      <div className="flex-1 grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-5 pt-3">
+        <div className="flex flex-col items-start justify-center min-w-[140px]">
+          <div className={`font-mono text-[clamp(3rem,5.2vw,4.5rem)] leading-none font-black tracking-tight tabular-nums ${colorClass}`}>
+            {value}
+            {unit && <span className="ml-1.5 text-base md:text-lg font-normal text-neutral-500 align-baseline">{unit}</span>}
+          </div>
+          {isWaiting && (
+            <div className="mt-1 text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-500">
+              {t('Waiting signal')}
+            </div>
+          )}
         </div>
-        {isWaiting && (
-          <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.18em] text-vp-muted">
-            {t('Waiting signal')}
-          </div>
-        )}
-      </div>
 
-      {/* Visual Component & Sparkline */}
-      <div className="flex flex-col gap-2 pt-2 border-t border-vp-border/30">
-        <div className="w-full">{visual}</div>
-        {spark && spark.data.length > 1 && (
-          <div className="-mx-2 px-2 h-7 overflow-hidden rounded bg-vp-bg/20">
-            <Sparkline data={spark.data} color={spark.color} height={28} />
-          </div>
-        )}
+        <div className="flex flex-col gap-2 min-w-0">
+          <div className="w-full">{visual}</div>
+          {spark && spark.data.length > 1 && (
+            <div className="h-7 overflow-hidden rounded bg-black/50 px-1 border border-[#1e1e22]">
+              <Sparkline data={spark.data} color={spark.color} height={26} />
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -170,59 +166,36 @@ const MiniMetricCard = ({
   visual,
   isWaiting = false,
 }: MiniMetricCardProps) => (
-  <section className={`vp-panel flex-1 min-h-[120px] flex flex-col justify-between p-3.5 ${isWaiting ? 'opacity-70' : ''}`}>
+  <section className={`rounded-xl border border-[#1e1e22] bg-[#0b0b0d] flex flex-col justify-between p-3.5 ${isWaiting ? 'opacity-75' : ''}`}>
     <div className="flex items-center justify-between gap-2">
-      <div className="font-mono text-xs uppercase tracking-[0.16em] text-vp-muted flex items-center gap-1.5 min-w-0 truncate">
+      <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-neutral-400 flex items-center gap-1.5 min-w-0 truncate">
         <span className={colorClass}>{icon}</span>
         <span className="truncate">{label}</span>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         {badge}
-        {detail && <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-vp-muted">{detail}</span>}
+        {detail && <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-neutral-500">{detail}</span>}
       </div>
     </div>
 
-    <div className="flex items-end justify-between gap-3 mt-1">
-      <div className="flex flex-col">
-        <div className={`font-mono text-3xl md:text-4xl font-black leading-none tabular-nums ${colorClass}`}>
+    <div className="flex items-end justify-between gap-3 mt-2">
+      <div className="flex flex-col min-w-0">
+        <div className={`font-mono text-2xl md:text-3xl font-black leading-none tabular-nums ${colorClass}`}>
           {value}
-          {unit && <span className="ml-1.5 text-xs font-normal text-vp-muted">{unit}</span>}
+          {unit && <span className="ml-1 text-xs font-normal text-neutral-500">{unit}</span>}
         </div>
-        {subValue && <div className="mt-1 text-[11px] font-mono text-vp-muted">{subValue}</div>}
+        {subValue && <div className="mt-1 text-[10px] font-mono text-neutral-500 truncate">{subValue}</div>}
       </div>
 
       {visual ? (
         <div className="shrink-0">{visual}</div>
       ) : progress !== undefined ? (
-        <div className="w-16 md:w-24 h-2 rounded-full bg-vp-muted/15 overflow-hidden shrink-0">
+        <div className="w-16 h-1.5 rounded-full bg-neutral-800 overflow-hidden shrink-0">
           <div className={`h-full rounded-full bg-current ${colorClass} transition-all duration-300`} style={{ width: `${clampPct(progress)}%` }} />
         </div>
       ) : null}
     </div>
   </section>
-);
-
-/**
- * Bottom Accumulator Cell
- */
-const AccumCell = ({
-  label,
-  value,
-  unit,
-  colorClass,
-}: {
-  label: string;
-  value: string | number;
-  unit?: string;
-  colorClass: string;
-}) => (
-  <div className="flex flex-col gap-0.5 min-w-0 bg-vp-accent/[0.02] p-2.5 rounded-lg border border-vp-border/40">
-    <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-vp-muted truncate">{label}</div>
-    <div className={`font-mono text-xl md:text-2xl font-black leading-tight tabular-nums ${colorClass}`}>
-      {value}
-      {unit && <span className="ml-1 text-xs font-normal text-vp-muted">{unit}</span>}
-    </div>
-  </div>
 );
 
 export const RecordingCockpit = ({
@@ -308,14 +281,7 @@ export const RecordingCockpit = ({
   const activeHrZone = activeHrZoneIndex >= 0 ? HR_ZONES[activeHrZoneIndex] : null;
   const hrZoneLabel = activeHrZone?.label || 'IDLE';
   const hrZoneColor = activeHrZone?.color || 'text-vp-muted';
-  const hrCardAura = activeHrZoneIndex >= 0 ? HR_CARD_AURAS[activeHrZoneIndex] : null;
-  const hrCardStyle = hrCardAura
-    ? {
-        backgroundColor: withAlpha(hrCardAura.color, hrCardAura.bgAlpha),
-        borderColor: withAlpha(hrCardAura.color, hrCardAura.borderAlpha * 100),
-        boxShadow: `0 10px 36px var(--color-vp-overlay), 0 0 0 1px ${withAlpha(hrCardAura.color, 12)} inset, 0 0 40px -10px ${withAlpha(hrCardAura.color, hrCardAura.bgAlpha * 4)}`,
-      }
-    : undefined;
+  const hrCardStyle = HR_CARD_STYLE_FLAT;
 
   const hrrInProgress = hrrStatus === 'buffer' || hrrStatus === 'measuring';
   const advisor = useResistanceAdvisor(currentData.distance || 0, currentData.resistance || 0);
@@ -330,9 +296,9 @@ export const RecordingCockpit = ({
   const ftpIntensityPct = userProfile.ftp > 0 && power > 0 ? Math.round((power / userProfile.ftp) * 100) : 0;
 
   return (
-    <div className="relative h-full flex flex-col gap-3.5 overflow-y-auto no-scrollbar px-1 md:px-2 pb-4">
+    <div className="relative h-full flex flex-col gap-3 overflow-y-auto no-scrollbar bg-black px-2 md:px-3 py-2">
       {/* ──────────────── Top HUD Action & Status Bar ──────────────── */}
-      <header className="relative shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vp-border-strong bg-vp-surface-raised/95 px-4 py-3 shadow-lg backdrop-blur-md">
+      <header className="relative shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1e1e22] bg-[#0b0b0d] px-4 py-2.5">
         {/* Left: REC Status + Elapsed Clock */}
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
@@ -518,190 +484,179 @@ export const RecordingCockpit = ({
 
       {/* ──────────────── MAIN HUD DISPLAY AREA ──────────────── */}
       {hudView === 'pro' ? (
-        /* ══════════════ PRO HUD VIEW ══════════════ */
-        <div className="flex flex-col flex-1 gap-3.5 min-h-0">
-          {/* Top Row: Cardio Hero, Power Hero, and Machine Matrix */}
-          <div className="grid flex-1 grid-cols-1 lg:grid-cols-12 gap-3.5 min-h-[420px]">
-            {/* 1. CARDIO HERO ENGINE (4 Cols) */}
-            <div className="lg:col-span-4 flex flex-col">
-              <MainEngineCard
-                label={t('Heart Rate')}
-                value={currentData.hr || '--'}
-                unit="BPM"
-                icon={<Heart size={16} />}
-                colorClass="text-vp-hr"
-                subLabel="% Max HR"
-                subValue={currentData.hr ? `${hrPct}% · Z${activeHrZoneIndex + 1}` : t('Waiting')}
-                visual={<HrZoneBar currentHr={currentData.hr} maxHr={userProfile.maxHr} zoneTimes={zoneTimes} />}
-                isWaiting={!currentData.hr}
-                accentStyle={hrCardStyle}
-                spark={{ data: hrTrend, color: 'var(--color-vp-hr)' }}
-                badge={
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border border-current ${hrZoneColor}`}>
-                    {hrZoneLabel}
-                  </span>
-                }
-              />
-            </div>
+        /* ══════════════ CONCEPT B: PURE BLACK SPLIT FOCUS HUD ══════════════ */
+        <div className="flex flex-col flex-1 gap-3 min-h-0">
+          {/* 1. Split Hero Row: Heart Rate & Power Output (tanpa bloom/glow) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 shrink-0">
+            <MainEngineCard
+              label={t('Heart Rate')}
+              value={currentData.hr || '--'}
+              unit="BPM"
+              icon={<Heart size={15} />}
+              colorClass="text-vp-hr"
+              subLabel="% Max HR"
+              subValue={currentData.hr ? `${hrPct}% · Z${activeHrZoneIndex + 1}` : t('Waiting')}
+              visual={<HrZoneBar currentHr={currentData.hr} maxHr={userProfile.maxHr} zoneTimes={zoneTimes} />}
+              isWaiting={!currentData.hr}
+              accentStyle={hrCardStyle}
+              spark={{ data: hrTrend, color: 'var(--color-vp-hr)' }}
+              badge={
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border border-[#2a2a2e] ${hrZoneColor}`}>
+                  {hrZoneLabel}
+                </span>
+              }
+            />
 
-            {/* 2. POWER & METABOLIC HERO ENGINE (4 Cols) */}
-            <div className="lg:col-span-4 flex flex-col">
-              <MainEngineCard
-                label={t('Power Output')}
-                value={power || '--'}
-                unit="W"
-                icon={<Zap size={16} />}
-                colorClass="text-vp-power"
-                subLabel={t('Intensity')}
-                subValue={
-                  <div className="flex items-center gap-2">
-                    <span>{wkg} W/KG</span>
-                    <span className="text-xs font-normal opacity-70">({ftpIntensityPct}% FTP)</span>
-                  </div>
-                }
-                visual={
-                  <div className="flex flex-col gap-2.5">
-                    <PowerGauge power={power} ftp={userProfile.ftp} weight={userProfile.weight} />
-
-                    {/* Instantaneous Burn Rate */}
-                    <div className="flex items-center justify-between bg-vp-bg/25 px-2.5 py-1.5 rounded-lg border border-vp-border/40 text-xs font-mono">
-                      <div className="flex items-center gap-1.5 text-vp-calories font-bold">
-                        <Flame size={13} />
-                        <span>{burnRate} KCAL/HR</span>
-                        <span className="text-[10px] font-normal text-vp-muted">({burnRatePerMin} /min)</span>
-                      </div>
-                      <div className="text-[10px] uppercase text-vp-muted font-bold">
-                        {calorieSource === 'power' ? '⚡ Power' : calorieSource === 'sensor' ? '🚲 Sensor' : '--'}
-                      </div>
-                    </div>
-                  </div>
-                }
-                isWaiting={!power}
-                spark={{ data: powerTrend, color: 'var(--color-vp-power)' }}
-                badge={
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-vp-power/40 text-vp-power">
-                    MAX {liveStats.maxPower || 0}W
-                  </span>
-                }
-              />
-            </div>
-
-            {/* 3. MACHINE & RHYTHM GRID (4 Cols) */}
-            {/* Baris terakhir memakai 1fr supaya sisa tinggi kolom diserap kartu
-                TRAINING LOAD, bukan menyisakan celah kosong di bawahnya. */}
-            <div className="lg:col-span-4 grid grid-cols-2 grid-rows-[auto_auto_1fr] gap-3">
-              {/* Cadence Card */}
-              <MiniMetricCard
-                label={t('Cadence')}
-                value={cadence || '--'}
-                unit="RPM"
-                icon={<Bike size={14} />}
-                colorClass="text-vp-cadence"
-                detail={`Max ${liveStats.maxCadence || 0}`}
-                subValue={<span className="text-[10px] text-vp-muted">{t('Sweet Spot')}: 70-100 RPM</span>}
-                visual={<CadenceGauge value={cadence} max={liveStats.maxCadence || 0} />}
-                isWaiting={!cadence}
-              />
-
-              {/* Speed Card */}
-              <MiniMetricCard
-                label={t('Speed')}
-                value={speed ? speed.toFixed(1) : '--'}
-                unit="KM/H"
-                icon={<Activity size={14} />}
-                colorClass="text-vp-speed"
-                progress={(speed / Math.max(40, liveStats.maxSpeed + 10)) * 100}
-                detail={`Avg ${liveStats.avgSpeed || 0}`}
-                subValue={<span className="text-[10px] text-vp-muted">{t('Peak Speed')}: {liveStats.maxSpeed || 0} km/h</span>}
-                isWaiting={!speed}
-              />
-
-              {/* Smart Resistance & Segment Advisor */}
-              <section className="col-span-2 vp-panel p-3.5 flex flex-col justify-between relative overflow-hidden">
-                <div className="flex items-center justify-between gap-2 border-b border-vp-border/40 pb-2">
-                  <div className="font-mono text-xs uppercase tracking-[0.16em] text-vp-muted flex items-center gap-1.5">
-                    <Route size={14} className="text-vp-resistance" />
-                    <span>{t('Resistance')}</span>
-                  </div>
-                  {advisor.enabled && (
-                    <div className="flex items-center gap-1 text-[11px] font-mono text-vp-accent">
-                      <Compass size={12} />
-                      <span>
-                        {t('Segment')} {Math.min(advisor.currentKmSegment + 1, planVariations.length)}/{planVariations.length}
-                      </span>
-                    </div>
-                  )}
+            <MainEngineCard
+              label={t('Power Output')}
+              value={power || '--'}
+              unit="W"
+              icon={<Zap size={15} />}
+              colorClass="text-vp-power"
+              subLabel={t('Intensity')}
+              subValue={
+                <div className="flex items-center gap-2">
+                  <span>{wkg} W/KG</span>
+                  <span className="text-[11px] font-normal text-neutral-400">({ftpIntensityPct}% FTP)</span>
                 </div>
-
-                <div className="flex items-center justify-between gap-4 my-2">
-                  <div className="flex flex-col">
-                    <div className="font-mono text-3xl font-black text-vp-resistance tabular-nums">
-                      {resistance}%
+              }
+              visual={
+                <div className="flex flex-col gap-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded border border-[#1e1e22] bg-black/40 px-2.5 py-1.5 font-mono">
+                      <div className="text-[10px] uppercase tracking-[0.14em] text-neutral-500">{t('Avg Power')}</div>
+                      <div className="text-sm font-bold text-vp-power tabular-nums">{liveStats.avgPower || '--'} <span className="text-[10px] font-normal text-neutral-500">W</span></div>
                     </div>
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-vp-muted">
-                      {t(resistance > 70 ? 'climb' : resistance > 30 ? 'rolling' : resistance > 0 ? 'easy' : 'waiting')}
+                    <div className="rounded border border-[#1e1e22] bg-black/40 px-2.5 py-1.5 font-mono">
+                      <div className="text-[10px] uppercase tracking-[0.14em] text-neutral-500">{t('Max Power')}</div>
+                      <div className="text-sm font-bold text-vp-power tabular-nums">{liveStats.maxPower || '--'} <span className="text-[10px] font-normal text-neutral-500">W</span></div>
+                    </div>
+                    <div className="rounded border border-[#1e1e22] bg-black/40 px-2.5 py-1.5 font-mono">
+                      <div className="text-[10px] uppercase tracking-[0.14em] text-neutral-500">FTP</div>
+                      <div className="text-sm font-bold text-neutral-200 tabular-nums">{ftpIntensityPct}%</div>
                     </div>
                   </div>
-
-                  {advisor.enabled && advisor.suggestedResistance !== null ? (
-                    <div className="flex flex-col items-end gap-1">
-                      <div className="flex items-center gap-1.5 bg-vp-accent/[0.04] px-2.5 py-1 rounded-md border border-vp-border">
-                        <span className="text-[10px] font-mono text-vp-muted uppercase">{t('Target')}:</span>
-                        <span className="font-mono text-lg font-black text-vp-accent">{advisor.suggestedResistance}%</span>
-                      </div>
-                      <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
-                        advisor.matched ? 'text-vp-positive' : 'text-vp-warning'
-                      }`}>
-                        {advisor.matched ? `✓ ${t('Match!')}` : `↑ ${t('Adjust')}`}
-                      </span>
+                  <PowerGauge power={power} ftp={userProfile.ftp} weight={userProfile.weight} />
+                  <div className="flex items-center justify-between bg-black/40 px-2.5 py-1 rounded border border-[#1e1e22] text-[11px] font-mono">
+                    <div className="flex items-center gap-1.5 text-vp-calories font-bold">
+                      <Flame size={12} />
+                      <span>{burnRate} KCAL/HR</span>
+                      <span className="text-[10px] font-normal text-neutral-500">({burnRatePerMin} /min)</span>
                     </div>
-                  ) : (
-                    <div className="w-24 h-2 rounded-full bg-vp-muted/15 overflow-hidden">
-                      <div className="h-full rounded-full bg-vp-resistance" style={{ width: `${clampPct(resistance)}%` }} />
+                    <div className="text-[10px] uppercase text-neutral-500 font-bold">
+                      {calorieSource === 'power' ? 'Power' : calorieSource === 'sensor' ? 'Sensor' : '--'}
                     </div>
-                  )}
+                  </div>
                 </div>
-
-                {advisor.enabled && planVariations.length > 0 && (
-                  <div className="w-full bg-vp-muted/15 h-1.5 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-vp-accent transition-all duration-300"
-                      style={{
-                        width: `${clampPct(
-                          (Math.min(advisor.currentKmSegment + 1, planVariations.length) / planVariations.length) * 100
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                )}
-              </section>
-
-              {/* Edwards TRIMP Card */}
-              <div className="col-span-2 flex flex-col">
-                <MiniMetricCard
-                  label={t('Training Load (TRIMP)')}
-                  value={trimp.score || '--'}
-                  unit="pts"
-                  icon={<Activity size={14} />}
-                  colorClass="text-vp-distance"
-                  progress={(trimp.score / 150) * 100}
-                  detail={trimp.score > 0 ? t(trimp.label) : t('waiting')}
-                  subValue={<span className="text-[10px] text-vp-muted">{t('Edwards TRIMP from heart-rate zones')}</span>}
-                  isWaiting={trimp.score === 0}
-                />
-              </div>
-            </div>
+              }
+              isWaiting={!power}
+              spark={{ data: powerTrend, color: 'var(--color-vp-power)' }}
+              badge={
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-[#2a2a2e] text-vp-power">
+                  FTP {userProfile.ftp}W
+                </span>
+              }
+            />
           </div>
 
-          {/* 4. BOTTOM ACCUMULATOR RIBBON (6 Key Metrics) */}
-          <footer className="shrink-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 vp-panel p-2.5">
-            <AccumCell label={t('Distance')} value={distanceDisplay?.value ?? '--'} unit={distanceDisplay?.unit ?? 'KM'} colorClass="text-vp-distance" />
-            <AccumCell label={t('Calories')} value={calories || '--'} unit="KCAL" colorClass="text-vp-calories" />
-            <AccumCell label={t('Avg HR')} value={liveStats.avgHr || '--'} unit="BPM" colorClass="text-vp-hr" />
-            <AccumCell label={t('Avg Power')} value={liveStats.avgPower || '--'} unit="W" colorClass="text-vp-power" />
-            <AccumCell label={t('Avg Speed')} value={liveStats.avgSpeed || '--'} unit="KM/H" colorClass="text-vp-speed" />
-            <AccumCell label={t('Avg Cadence')} value={liveStats.avgCadence || '--'} unit="RPM" colorClass="text-vp-cadence" />
-          </footer>
+          {/* 2. Full-Width Dual Y-Axis Live Telemetry Chart */}
+          <LiveTelemetryDualChart
+            history={workout.history}
+            ftp={userProfile.ftp}
+            maxHr={userProfile.maxHr}
+            windowMinutes={10}
+          />
+
+          {/* 3. Unified 5-Card Bottom Metric Matrix */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0">
+            <MiniMetricCard
+              label={t('Cadence')}
+              value={cadence || '--'}
+              unit="RPM"
+              icon={<Bike size={13} />}
+              colorClass="text-vp-cadence"
+              detail={`Max ${liveStats.maxCadence || 0}`}
+              subValue={<span>{t('Sweet Spot')}: 70-100 RPM</span>}
+              visual={<CadenceGauge value={cadence} max={liveStats.maxCadence || 0} />}
+              isWaiting={!cadence}
+            />
+
+            <MiniMetricCard
+              label={t('Speed')}
+              value={speed ? speed.toFixed(1) : '--'}
+              unit="KM/H"
+              icon={<Activity size={13} />}
+              colorClass="text-vp-speed"
+              progress={(speed / Math.max(40, liveStats.maxSpeed + 10)) * 100}
+              detail={`Avg ${liveStats.avgSpeed || 0}`}
+              subValue={<span>{t('Peak Speed')}: {liveStats.maxSpeed || 0} km/h</span>}
+              isWaiting={!speed}
+            />
+
+            <section className="rounded-xl border border-[#1e1e22] bg-[#0b0b0d] p-3.5 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-neutral-400 flex items-center gap-1.5">
+                  <Route size={13} className="text-vp-resistance" />
+                  <span>{t('Resistance')}</span>
+                </div>
+                {advisor.enabled && (
+                  <div className="flex items-center gap-1 text-[10px] font-mono text-vp-accent">
+                    <Compass size={11} />
+                    <span>{Math.min(advisor.currentKmSegment + 1, planVariations.length)}/{planVariations.length}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-end justify-between gap-2 mt-2">
+                <div>
+                  <div className="font-mono text-2xl md:text-3xl font-black leading-none text-vp-resistance tabular-nums">
+                    {resistance}%
+                  </div>
+                  <div className="mt-1 text-[10px] font-mono uppercase text-neutral-500">
+                    {t(resistance > 70 ? 'climb' : resistance > 30 ? 'rolling' : resistance > 0 ? 'easy' : 'waiting')}
+                  </div>
+                </div>
+                {advisor.enabled && advisor.suggestedResistance !== null ? (
+                  <div className="text-right font-mono">
+                    <div className="text-[10px] text-neutral-500">{t('Target')}</div>
+                    <div className="text-sm font-bold text-vp-accent">{advisor.suggestedResistance}%</div>
+                  </div>
+                ) : (
+                  <div className="w-16 h-1.5 rounded-full bg-neutral-800 overflow-hidden">
+                    <div className="h-full rounded-full bg-vp-resistance" style={{ width: `${clampPct(resistance)}%` }} />
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <MiniMetricCard
+              label={t('Training Load (TRIMP)')}
+              value={trimp.score || '--'}
+              unit="pts"
+              icon={<Activity size={13} />}
+              colorClass="text-vp-distance"
+              progress={(trimp.score / 150) * 100}
+              detail={trimp.score > 0 ? t(trimp.label) : t('waiting')}
+              subValue={<span>{t('Edwards TRIMP')}</span>}
+              isWaiting={trimp.score === 0}
+            />
+
+            <section className="rounded-xl border border-[#1e1e22] bg-[#0b0b0d] p-3.5 flex flex-col justify-between col-span-2 md:col-span-1">
+              <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-neutral-400">
+                {t('Distance')} / {t('Calories')}
+              </div>
+              <div className="flex items-end justify-between gap-2 mt-2">
+                <div className="font-mono text-2xl font-black leading-none text-vp-distance tabular-nums">
+                  {distanceDisplay?.value ?? '--'}
+                  <span className="ml-1 text-[11px] font-normal text-neutral-500">{distanceDisplay?.unit ?? 'KM'}</span>
+                </div>
+                <div className="font-mono text-lg font-bold leading-none text-vp-calories tabular-nums">
+                  {calories || '--'}
+                  <span className="ml-1 text-[10px] font-normal text-neutral-500">KCAL</span>
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
       ) : (
         /* ══════════════ FOCUS / BIG NUMBERS HUD VIEW ══════════════ */
