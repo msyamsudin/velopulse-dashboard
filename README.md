@@ -49,7 +49,9 @@ dikonfigurasi saat aplikasi berjalan dengan proyek milik pengguna sendiri.
 
    Untuk build pribadi, nilai default juga dapat ditanam saat build lewat `.env`
    (lihat `.env.example`). Konfigurasi runtime di browser tetap mengalahkan
-   nilai build, dan tombol **Disconnect** menonaktifkannya. Jangan menanamkan
+   nilai build. Tombol **Disconnect** mengabaikan konfigurasi `.env` hanya di
+   browser tersebut; konfigurasi `.env` bisa diaktifkan lagi lewat tombol
+   **Use .env configuration** di **Settings > System**. Jangan menanamkan
    kredensial proyek pribadi ke build publik.
 
 ## Build produksi
@@ -74,8 +76,10 @@ ada permintaan jaringan ke Supabase.
   **Local**/**Cloud** tampil di cockpit selama latihan.
 - **Settings > System** menyimpan URL dan publishable key proyek Supabase milik
   Anda sendiri di browser ini, menguji koneksi, serta menyediakan tombol
-  **Disconnect** dan **Delete local data**. Menghapus data lokal tidak menyentuh
-  data cloud maupun pengaturan koneksi.
+  **Disconnect** dan **Delete local data**. Setelah **Disconnect**, konfigurasi
+  `.env` bawaan build bisa diaktifkan lagi lewat tombol **Use .env configuration**
+  di **Settings > System**. Menghapus data lokal tidak menyentuh data cloud
+  maupun pengaturan koneksi.
 - Bila Supabase terhubung dan Anda masuk, data cloud tiap akun dibatasi policy
   RLS berdasarkan `auth.uid()`. Sesi yang belum tersinkron (misalnya saat
   luring) masuk antrean dan dicoba ulang otomatis saat koneksi pulih.
