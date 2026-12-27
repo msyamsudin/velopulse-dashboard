@@ -4,13 +4,16 @@ import {
   enableEnvSupabaseConfig,
   getAppConfig,
   getEnvSupabaseStatus,
+  isSupabaseConfigVerified,
   isSystemConfigured,
+  markSupabaseConfigVerified,
   readEffectiveSupabaseConfig,
   readEnvSupabaseConfig,
   readPublicSupabaseConfig,
   readRuntimeSupabaseConfig,
   saveRuntimeSupabaseConfig,
   SUPABASE_CONFIG_STORAGE_KEY,
+  SUPABASE_VERIFIED_STORAGE_KEY,
   subscribeSupabaseConfig,
 } from './config-helper';
 
@@ -215,5 +218,36 @@ describe('config-helper', () => {
     disconnectRuntimeSupabaseConfig();
 
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks a config verified only after the connection test and invalidates it on changes', () => {
+    const config = saveRuntimeSupabaseConfig({ url: 'https://project.supabase.co', key: 'sb_publishable_test' });
+    expect(isSupabaseConfigVerified(config)).toBe(false);
+    expect(window.localStorage.getItem(SUPABASE_VERIFIED_STORAGE_KEY)).toBeNull();
+
+    markSupabaseConfigVerified(config);
+    expect(isSupabaseConfigVerified(config)).toBe(true);
+    expect(isSupabaseConfigVerified({ url: 'https://other.supabase.co', key: 'sb_publishable_test' })).toBe(false);
+
+    const next = saveRuntimeSupabaseConfig({ url: 'https://project.supabase.co', key: 'sb_publishable_next' });
+    expect(isSupabaseConfigVerified(config)).toBe(false);
+    expect(isSupabaseConfigVerified(next)).toBe(false);
+
+    markSupabaseConfigVerified(next);
+    disconnectRuntimeSupabaseConfig();
+    expect(isSupabaseConfigVerified(next)).toBe(false);
+  });
+
+  it('invalidates env verification when switching configuration', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    const envConfig = readEnvSupabaseConfig();
+    expect(envConfig).not.toBeNull();
+
+    markSupabaseConfigVerified(envConfig!);
+    expect(isSupabaseConfigVerified(envConfig)).toBe(true);
+
+    enableEnvSupabaseConfig();
+    expect(isSupabaseConfigVerified(envConfig)).toBe(false);
   });
 });

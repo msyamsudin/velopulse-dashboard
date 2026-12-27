@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertCircle,
+  ArrowLeftRight,
   CheckCircle,
   Cloud,
   CloudOff,
@@ -18,6 +19,7 @@ import {
   enableEnvSupabaseConfig,
   getEnvSupabaseStatus,
   isValidSupabaseProjectUrl,
+  markSupabaseConfigVerified,
   readEnvSupabaseConfig,
   readRuntimeSupabaseConfig,
   saveRuntimeSupabaseConfig,
@@ -29,6 +31,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
 import { APP_VERSION, formatBuildDate, shortSha } from '@/lib/version';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
+import type { RunMode } from '@/lib/app-mode';
 import { useI18n } from '@/i18n';
 
 interface SystemTabProps {
@@ -36,12 +39,20 @@ interface SystemTabProps {
   onRequestSignIn?: () => void;
   /** Tampilkan status belum terkonfigurasi saat alur awal mode Cloud. */
   cloudSetup?: boolean;
+  runMode?: RunMode;
+  onChangeMode?: () => void;
 }
 
 type ProbeFeedback = { tone: 'success' | 'danger'; message: string };
 type BusyAction = 'save' | 'test' | 'disconnect' | 'env' | 'delete' | null;
 
-export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = false }: SystemTabProps) => {
+export const SystemTab = ({
+  onDeleteLocalData,
+  onRequestSignIn,
+  cloudSetup = false,
+  runMode = 'cloud',
+  onChangeMode,
+}: SystemTabProps) => {
   const { t } = useI18n();
   const { toast, confirm } = useFeedback();
   const configState = useSupabaseConfig();
@@ -100,13 +111,15 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = fal
     setBusy('save');
     toast({ tone: 'info', message: t('Connecting to Supabase...') });
     try {
+      const result = await probeCloudStatus(candidate);
+      toast(describeProbe(result));
+      if (result.state !== 'ok') return;
       if (authSession) await signOut();
       const saved = saveRuntimeSupabaseConfig(candidate);
+      markSupabaseConfigVerified(saved);
       setUrl(saved.url);
       setKey(saved.key);
       setEnvProbeFailed(false);
-      const result = await probeCloudStatus(saved);
-      toast(describeProbe(result));
     } catch (error) {
       toast({
         tone: 'danger',
@@ -129,7 +142,20 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = fal
     toast({ tone: 'info', message: t('Testing connection...') });
     try {
       const result = await probeCloudStatus(candidate);
-      if (testingEnv) setEnvProbeFailed(result.state === 'unreachable');
+      if (result.state === 'ok') {
+        if (cloudSetup && !usingActiveConfig) {
+          if (authSession) await signOut();
+          const saved = saveRuntimeSupabaseConfig(candidate);
+          setUrl(saved.url);
+          setKey(saved.key);
+          markSupabaseConfigVerified(saved);
+        } else {
+          markSupabaseConfigVerified(candidate);
+        }
+        setEnvProbeFailed(false);
+      } else if (testingEnv) {
+        setEnvProbeFailed(true);
+      }
       toast(describeProbe(result));
     } catch (error) {
       toast({
@@ -174,13 +200,15 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = fal
     setBusy('env');
     toast({ tone: 'info', message: t('Connecting to Supabase...') });
     try {
+      const result = await probeCloudStatus(envConfig);
+      setEnvProbeFailed(result.state !== 'ok');
+      toast(describeProbe(result));
+      if (result.state !== 'ok') return;
       if (authSession) await signOut();
       enableEnvSupabaseConfig();
       setUrl('');
       setKey('');
-      const result = await probeCloudStatus(envConfig);
-      setEnvProbeFailed(result.state === 'unreachable');
-      toast(describeProbe(result));
+      markSupabaseConfigVerified(envConfig);
     } catch (error) {
       toast({
         tone: 'danger',
@@ -213,6 +241,34 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = fal
     }
   };
 
+  const showModeCard = runMode === 'local' || Boolean(onChangeMode);
+  const modeCard = showModeCard ? (
+    <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] p-4">
+      <p className="flex items-center gap-2 text-xs font-semibold text-vp-text">
+        <ArrowLeftRight size={14} className="text-vp-accent" />
+        {t('App mode')}
+      </p>
+      <p className="mt-1 text-[11px] leading-relaxed text-vp-muted">
+        {runMode === 'local'
+          ? t('You are using Local mode. No account or Supabase configuration is needed. Change mode to choose Cloud or Local again.')
+          : t('You are using Cloud mode. Change mode to choose Cloud or Local again.')}
+      </p>
+      {onChangeMode && (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={onChangeMode}
+            disabled={busy !== null}
+            className="vp-button vp-focus-ring"
+          >
+            <ArrowLeftRight size={13} />
+            {t('Change mode')}
+          </button>
+        </div>
+      )}
+    </div>
+  ) : null;
+
   return (
     <motion.div
       key="system"
@@ -222,6 +278,10 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = fal
       className="space-y-6"
     >
       <div className="space-y-4">
+        {runMode === 'local' && modeCard}
+
+        {runMode === 'cloud' && (
+          <>
         {/* Cloud sync configuration */}
         <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] p-4">
           <div className="flex items-start justify-between gap-3">
@@ -405,6 +465,10 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = fal
             {t('Open your Supabase project, paste the contents of supabase/schema.sql into the SQL Editor, and run it once. That creates the tables, row-level security policies, and helper functions this app needs.')}
           </p>
         </div>
+
+        {modeCard}
+          </>
+        )}
 
         {/* Delete local data */}
         <div className="rounded-lg border border-vp-danger/25 bg-vp-danger/5 p-4">

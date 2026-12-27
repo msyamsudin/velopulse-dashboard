@@ -22,6 +22,7 @@ import { SetupLanding } from './components/SetupLanding';
 import { AuthScreen } from './components/AuthScreen';
 import { StartModeScreen } from './components/StartModeScreen';
 import { clearRunMode, readRunMode, saveRunMode, subscribeRunMode, type RunMode } from './lib/app-mode';
+import { isSupabaseConfigVerified } from './lib/config-helper';
 
 // Layout & Dashboard Components
 import { DashboardHeader } from './components/layout/DashboardHeader';
@@ -76,8 +77,8 @@ export default function App() {
   const isRecording = useWorkoutStore(state => state.isRecording);
   const configState = useSupabaseConfig();
   const configRevision = useSupabaseConfigRevision();
+  const cloudVerified = isSupabaseConfigVerified(configState.config);
   const isCloudWorkspace = useIsCloudWorkspace();
-  const { status: cloudStatus } = useConnectionStatus();
   const { confirm } = useFeedback();
   const elapsed = useWorkoutStore(state => state.elapsed);
   const workoutHistory = useWorkoutStore(state => state.history);
@@ -138,8 +139,9 @@ export default function App() {
     () => undefined
   );
   const runMode = storedRunMode ?? null;
+  const { status: cloudStatus } = useConnectionStatus(runMode === 'cloud');
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
-  const cloudActive = runMode === 'cloud'
+  const cloudActive = runMode === 'cloud' && cloudVerified
     && Boolean(configState.config && authSession && isCloudWorkspace);
   const openHistory = useCallback(() => setShowHistory(true), []);
   useAutoSync(cloudStatus, cloudActive, openHistory);
@@ -148,7 +150,7 @@ export default function App() {
   const chartAvailable = workoutHistory.length > 0;
   const cloudUnavailable = cloudStatus?.state === 'offline' || cloudStatus?.state === 'unreachable';
   const authConfigured = Boolean(configState.config);
-  const authRequired = runMode === 'cloud' && authConfigured && !cloudUnavailable;
+  const authRequired = runMode === 'cloud' && authConfigured && cloudVerified && !cloudUnavailable;
   const requiresSetup = profileStatus === 'new' || profileStatus === 'error';
   const primarySurface: PrimarySurface = viewMode === 'telemetry'
     ? 'telemetry'
@@ -174,8 +176,8 @@ export default function App() {
   // latihan pra-auth dan menyegarkan riwayat cloud setelah masuk). Ulangi saat
   // konfigurasi runtime tersambung, berubah, atau diputus, dan hanya di mode Cloud.
   useEffect(() => {
-    if (runMode === 'cloud') useAuthStore.getState().initialize();
-  }, [configRevision, runMode]);
+    if (runMode === 'cloud' && cloudVerified) useAuthStore.getState().initialize();
+  }, [configRevision, runMode, cloudVerified]);
 
   // Sync session data with BLE data
   useEffect(() => {
@@ -271,13 +273,16 @@ export default function App() {
 
   const handleSelectLocal = () => {
     selectRunMode('local');
-    if (authSession || configState.config) void signOut();
+    if (authSession) void signOut();
   };
   const handleSelectCloud = () => selectRunMode('cloud');
   const handleBackToModeChoice = () => {
     clearRunMode();
   };
-  const handleContinueLocal = handleSelectLocal;
+  const handleChangeMode = () => {
+    setShowSettings(false);
+    clearRunMode();
+  };
   const handleSignIn = () => {
     selectRunMode('cloud');
     if (authSession) void signOut();
@@ -330,7 +335,7 @@ export default function App() {
     );
   }
 
-  if (runMode === 'cloud' && !authConfigured) {
+  if (runMode === 'cloud' && (!authConfigured || !cloudVerified)) {
     return (
       <SettingsModal
         profile={userProfile}
@@ -342,13 +347,12 @@ export default function App() {
         onClose={handleBackToModeChoice}
         onSave={(profile) => setUserProfile(profile)}
         onDeleteLocalData={handleDeleteLocalData}
-        onRequestSignIn={handleSignIn}
       />
     );
   }
 
-  if (runMode === 'cloud' && authConfigured && !authLoading && !authSession) {
-    return <AuthScreen onContinueLocal={handleContinueLocal} />;
+  if (runMode === 'cloud' && authConfigured && cloudVerified && !authLoading && !authSession) {
+    return <AuthScreen onContinueLocal={handleBackToModeChoice} />;
   }
 
   if (requiresSetup) {
@@ -364,7 +368,9 @@ export default function App() {
           onClose={() => setShowSettings(false)}
           onSave={(profile) => setUserProfile(profile)}
           onDeleteLocalData={handleDeleteLocalData}
-          onRequestSignIn={authConfigured ? handleSignIn : undefined}
+          onRequestSignIn={runMode === 'cloud' && authConfigured && cloudVerified ? handleSignIn : undefined}
+          runMode={runMode}
+          onChangeMode={handleChangeMode}
         />
       );
     }
@@ -377,7 +383,7 @@ export default function App() {
           onRetryConnection={retryProfile}
           orphanProfileAvailable={orphanProfileAvailable}
           onClaimOrphanProfile={claimOrphanProfile}
-          onBackToSignIn={authConfigured ? handleSignIn : undefined}
+          onBackToSignIn={runMode === 'cloud' && authConfigured && cloudVerified ? handleSignIn : undefined}
         />
         <AnimatePresence>
           {showSettings && (
@@ -390,7 +396,9 @@ export default function App() {
               onClose={() => setShowSettings(false)}
               onSave={(profile) => setUserProfile(profile)}
               onDeleteLocalData={handleDeleteLocalData}
-              onRequestSignIn={authConfigured ? handleSignIn : undefined}
+              onRequestSignIn={runMode === 'cloud' && authConfigured && cloudVerified ? handleSignIn : undefined}
+              runMode={runMode}
+              onChangeMode={handleChangeMode}
             />
           )}
         </AnimatePresence>
@@ -468,7 +476,9 @@ export default function App() {
             onClose={() => setShowSettings(false)}
             onSave={(profile) => setUserProfile(profile)}
             onDeleteLocalData={handleDeleteLocalData}
-            onRequestSignIn={authConfigured ? handleSignIn : undefined}
+            onRequestSignIn={runMode === 'cloud' && authConfigured && cloudVerified ? handleSignIn : undefined}
+            runMode={runMode}
+            onChangeMode={handleChangeMode}
             onStartFtpTest={() => {
               // Tes berjalan di atas layar utama, jadi Settings ditutup dulu.
               setShowSettings(false);

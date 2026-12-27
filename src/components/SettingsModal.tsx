@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Settings, User, X } from 'lucide-react';
 import type { UserProfile } from '@/lib/profile';
+import type { RunMode } from '@/lib/app-mode';
 import { ProfileClientError, saveProfile } from '@/lib/profile-client';
 
 // Components
@@ -25,6 +26,8 @@ interface SettingsModalProps {
   onRequestSignIn?: () => void;
   /** Hanya tampilkan pengaturan Supabase untuk alur awal mode Cloud. */
   systemOnly?: boolean;
+  runMode?: RunMode;
+  onChangeMode?: () => void;
 }
 
 type SaveState = { status: 'idle' | 'saving' | 'success' | 'error' };
@@ -43,6 +46,8 @@ export const SettingsModal = ({
   onDeleteLocalData,
   onRequestSignIn,
   systemOnly = false,
+  runMode = 'cloud',
+  onChangeMode,
 }: SettingsModalProps) => {
   const { locale, setLocale, t } = useI18n();
   const { toast } = useFeedback();
@@ -159,6 +164,8 @@ export const SettingsModal = ({
                 />
               ) : (
                 <SystemTab
+                  runMode={runMode}
+                  onChangeMode={onChangeMode}
                   onDeleteLocalData={onDeleteLocalData}
                   onRequestSignIn={onRequestSignIn}
                 />

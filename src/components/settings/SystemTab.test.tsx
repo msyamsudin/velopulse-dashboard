@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
 import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
+import { isSupabaseConfigVerified, readEnvSupabaseConfig, readRuntimeSupabaseConfig } from '@/lib/config-helper';
 import { SystemTab } from './SystemTab';
 
 const mocks = vi.hoisted(() => ({
@@ -117,6 +118,7 @@ describe('SystemTab runtime Supabase configuration', () => {
       key: 'sb_publishable_env',
     });
     expect(screen.queryByLabelText('Supabase Project URL')).not.toBeInTheDocument();
+    expect(isSupabaseConfigVerified(readEnvSupabaseConfig())).toBe(true);
   });
 
   it('shows manual fields when the env connection test fails, then hides them again on success', async () => {
@@ -153,7 +155,7 @@ describe('SystemTab runtime Supabase configuration', () => {
     });
   });
 
-  it('shows manual fields when the env chosen after disconnect fails its connection test', async () => {
+  it('keeps manual options when the env chosen after disconnect fails its connection test', async () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
     window.localStorage.setItem('velopulse_supabase_config', JSON.stringify({ disabled: true }));
@@ -173,9 +175,68 @@ describe('SystemTab runtime Supabase configuration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Use \.env configuration/i }));
 
     expect(await screen.findByText(/database is paused/i)).toBeInTheDocument();
-    expect(screen.getByText('Using build environment configuration')).toBeInTheDocument();
+    expect(screen.queryByText('Using build environment configuration')).not.toBeInTheDocument();
+    expect(screen.getByText('Disconnected in this browser')).toBeInTheDocument();
     expect(screen.getByLabelText('Supabase Project URL')).toBeInTheDocument();
     expect(screen.getByLabelText('Supabase publishable key')).toBeInTheDocument();
+    expect(isSupabaseConfigVerified(readEnvSupabaseConfig())).toBe(false);
+  });
+
+  it('does not save a failed connection test during cloud setup', async () => {
+    mocks.probeCloudStatus.mockResolvedValueOnce({
+      state: 'unreachable',
+      detail: {
+        code: 'INVALID_CREDENTIALS',
+        kind: 'auth',
+        message: 'Invalid API key',
+        userMessage: 'The Supabase URL or publishable key is invalid. Check the Project URL in Settings > System.',
+        retryable: true,
+      },
+    });
+    renderSystemTab({ cloudSetup: true });
+
+    fireEvent.change(screen.getByLabelText('Supabase Project URL'), {
+      target: { value: 'https://my-project.supabase.co' },
+    });
+    fireEvent.change(screen.getByLabelText('Supabase publishable key'), {
+      target: { value: 'sb_publishable_test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save & connect/i }));
+
+    expect(await screen.findByText(/publishable key is invalid/i)).toBeInTheDocument();
+    expect(window.localStorage.getItem('velopulse_supabase_config')).toBeNull();
+    expect(window.localStorage.getItem('velopulse_supabase_verified')).toBeNull();
+  });
+
+  it('saves and verifies manual credentials when cloud setup test connection succeeds', async () => {
+    renderSystemTab({ cloudSetup: true });
+
+    fireEvent.change(screen.getByLabelText('Supabase Project URL'), {
+      target: { value: 'https://my-project.supabase.co' },
+    });
+    fireEvent.change(screen.getByLabelText('Supabase publishable key'), {
+      target: { value: 'sb_publishable_test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Test connection/i }));
+
+    expect(await screen.findByText('Connection OK. Your Supabase project is reachable.')).toBeInTheDocument();
+    const saved = readRuntimeSupabaseConfig();
+    expect(saved).toEqual({
+      url: 'https://my-project.supabase.co',
+      key: 'sb_publishable_test',
+    });
+    expect(isSupabaseConfigVerified(saved)).toBe(true);
+  });
+
+  it('hides Supabase configuration in local mode and lets the user change mode', () => {
+    const onChangeMode = vi.fn();
+    renderSystemTab({ runMode: 'local', onChangeMode });
+
+    expect(screen.queryByText('Cloud sync (Supabase)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Prepare your Supabase project')).not.toBeInTheDocument();
+    expect(screen.getByText(/You are using Local mode/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Change mode/i }));
+    expect(onChangeMode).toHaveBeenCalledTimes(1);
   });
 
   it('disconnects cloud sync while keeping local data', async () => {

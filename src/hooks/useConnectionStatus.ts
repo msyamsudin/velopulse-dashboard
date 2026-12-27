@@ -93,12 +93,13 @@ export const probeCloudStatus = async (
  *    whenever the connection comes back, the tab becomes visible, or the
  *    user saves/disconnects a Supabase project.
  */
-export const useConnectionStatus = () => {
+export const useConnectionStatus = (enabled = true) => {
   const [status, setStatus] = useState<CloudStatus | null>(null);
   const inFlight = useRef(false);
   const configRevision = useSupabaseConfigRevision();
 
   const runProbe = useCallback(async () => {
+    if (!enabled) return;
     if (typeof window === 'undefined') return;
     if (document.visibilityState === 'hidden') return;
     if (inFlight.current) return;
@@ -117,10 +118,10 @@ export const useConnectionStatus = () => {
     } finally {
       inFlight.current = false;
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !enabled) return;
 
     const handleOnline = () => {
       setStatus(null); // re-check from a clean slate
@@ -147,7 +148,7 @@ export const useConnectionStatus = () => {
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [runProbe, configRevision]);
+  }, [runProbe, configRevision, enabled]);
 
-  return { status };
+  return { status: enabled ? status : null };
 };

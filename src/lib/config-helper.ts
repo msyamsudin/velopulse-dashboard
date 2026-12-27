@@ -25,6 +25,7 @@ export interface EnvSupabaseStatus {
 }
 
 export const SUPABASE_CONFIG_STORAGE_KEY = 'velopulse_supabase_config';
+export const SUPABASE_VERIFIED_STORAGE_KEY = 'velopulse_supabase_verified';
 
 type StoredSupabaseConfig =
   | { url: string; key: string }
@@ -36,6 +37,25 @@ let storageListenerAttached = false;
 
 const canUseStorage = () =>
   typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+
+const fingerprintConfig = (config: PublicSupabaseConfig): string => {
+  let hash = 2166136261;
+  const input = `${config.url}\n${config.key}`;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+};
+
+const clearStoredVerification = () => {
+  if (!canUseStorage()) return;
+  try {
+    window.localStorage.removeItem(SUPABASE_VERIFIED_STORAGE_KEY);
+  } catch {
+    // Tidak ada penanda yang bisa dibersihkan.
+  }
+};
 
 const emitConfigChange = () => {
   configRevision += 1;
@@ -173,6 +193,28 @@ export function getEnvSupabaseStatus(): EnvSupabaseStatus {
 export function enableEnvSupabaseConfig(): void {
   if (!canUseStorage()) return;
   window.localStorage.removeItem(SUPABASE_CONFIG_STORAGE_KEY);
+  clearStoredVerification();
+  emitConfigChange();
+}
+
+/** Apakah konfigurasi aktif sudah lolos tes koneksi di browser ini. */
+export function isSupabaseConfigVerified(config: PublicSupabaseConfig | null): boolean {
+  if (!config || !canUseStorage()) return false;
+  try {
+    return window.localStorage.getItem(SUPABASE_VERIFIED_STORAGE_KEY) === fingerprintConfig(config);
+  } catch {
+    return false;
+  }
+}
+
+/** Tandai konfigurasi sebagai valid setelah tes koneksi berhasil. */
+export function markSupabaseConfigVerified(config: PublicSupabaseConfig): void {
+  if (!canUseStorage()) return;
+  try {
+    window.localStorage.setItem(SUPABASE_VERIFIED_STORAGE_KEY, fingerprintConfig(config));
+  } catch {
+    return;
+  }
   emitConfigChange();
 }
 
@@ -195,6 +237,7 @@ export function saveRuntimeSupabaseConfig(config: PublicSupabaseConfig): PublicS
     throw new Error('Browser storage is unavailable');
   }
   window.localStorage.setItem(SUPABASE_CONFIG_STORAGE_KEY, JSON.stringify(normalized));
+  clearStoredVerification();
   emitConfigChange();
   return normalized;
 }
@@ -206,6 +249,7 @@ export function saveRuntimeSupabaseConfig(config: PublicSupabaseConfig): PublicS
 export function disconnectRuntimeSupabaseConfig(): void {
   if (!canUseStorage()) return;
   window.localStorage.setItem(SUPABASE_CONFIG_STORAGE_KEY, JSON.stringify({ disabled: true }));
+  clearStoredVerification();
   emitConfigChange();
 }
 
