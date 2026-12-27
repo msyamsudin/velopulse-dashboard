@@ -111,6 +111,7 @@ describe('SystemTab runtime Supabase configuration', () => {
     await waitFor(() => {
       expect(screen.getByText('Disconnected. The app is now in local mode.')).toBeInTheDocument();
     });
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('ignored in this browser only'));
     expect(window.localStorage.getItem('velopulse_supabase_config')).toBe('{"disabled":true}');
     expect(window.localStorage.getItem('velopulse_profile')).toBe('{"age":30}');
   });
@@ -128,7 +129,44 @@ describe('SystemTab runtime Supabase configuration', () => {
       expect(screen.getByText('Cloud configured')).toBeInTheDocument();
     });
     expect(screen.getByText('Using build environment configuration')).toBeInTheDocument();
+    expect(screen.getByText('Connection OK. Your Supabase project is reachable.')).toBeInTheDocument();
+    expect(mocks.probeCloudStatus).toHaveBeenCalledWith({
+      url: 'https://env-project.supabase.co',
+      key: 'sb_publishable_env',
+    });
     expect(window.localStorage.getItem('velopulse_supabase_config')).toBeNull();
+  });
+
+  it('offers the build env while runtime configuration is active', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    window.localStorage.setItem(
+      'velopulse_supabase_config',
+      JSON.stringify({ url: 'https://runtime-project.supabase.co', key: 'sb_publishable_runtime' })
+    );
+    renderSystemTab();
+
+    expect(screen.getByText('Using configuration saved in this browser')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Use \.env configuration/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Using build environment configuration')).toBeInTheDocument();
+    });
+    expect(mocks.probeCloudStatus).toHaveBeenCalledWith({
+      url: 'https://env-project.supabase.co',
+      key: 'sb_publishable_env',
+    });
+    expect(window.localStorage.getItem('velopulse_supabase_config')).toBeNull();
+  });
+
+  it('explains which env fields are missing when the env is incomplete', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    window.localStorage.setItem('velopulse_supabase_config', JSON.stringify({ disabled: true }));
+    renderSystemTab();
+
+    expect(screen.getByText(/\.env configuration is incomplete/i)).toBeInTheDocument();
+    expect(screen.getByText(/NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Use \.env configuration/i })).not.toBeInTheDocument();
   });
 
   it('hides the env option when the build has no env configuration', () => {

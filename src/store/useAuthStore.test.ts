@@ -1,10 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   activateCloudWorkspace,
   activateLocalWorkspace,
   getActiveWorkspace,
   workspaceStorageKey,
 } from '@/lib/workspace';
+import {
+  disconnectRuntimeSupabaseConfig,
+  enableEnvSupabaseConfig,
+  readEffectiveSupabaseConfig,
+} from '@/lib/config-helper';
 import { SESSION_HISTORY_STORAGE_KEY } from './workout/constants';
 import type { WorkoutSession } from './workout/types';
 import { useWorkoutStore } from './useWorkoutStore';
@@ -70,15 +75,25 @@ const makeSession = (id: string, sessionStartTime: number): WorkoutSession => ({
   synced_to_supabase: false,
 });
 
+const ENV_KEYS = [
+  'NEXT_PUBLIC_SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+] as const;
+
 describe('auth workspace lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    for (const key of ENV_KEYS) delete process.env[key];
     window.localStorage.clear();
     activateLocalWorkspace();
     useWorkoutStore.getState().resetLocalWorkoutState();
     useAuthStore.setState({ session: null, loading: false, error: null, notice: null });
     mocks.claimOrphanWorkouts.mockResolvedValue(undefined);
     mocks.getSupabaseUserId.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    for (const key of ENV_KEYS) delete process.env[key];
   });
 
   it('returns to the local workspace when Supabase is unavailable', async () => {
@@ -159,6 +174,52 @@ describe('auth workspace lifecycle', () => {
       .toHaveLength(1);
     expect(useWorkoutStore.getState().sessionHistory.map(session => session.id))
       .toEqual(['local-1']);
+  });
+
+  it('re-enables the build env after disconnect without mixing local and cloud data', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    const localSession = makeSession('local-1', 1_000);
+    const cloudSession = makeSession('cloud-1', 2_000);
+    window.localStorage.setItem(SESSION_HISTORY_STORAGE_KEY, JSON.stringify([localSession]));
+
+    const client = makeClient({ user: { id: 'user-1' } });
+    mocks.getSupabaseClient.mockImplementation(async () => (
+      readEffectiveSupabaseConfig().config ? client : null
+    ));
+    useWorkoutStore.setState({ sessionHistory: [localSession] });
+
+    await useAuthStore.getState().initialize();
+    expect(getActiveWorkspace()).toMatchObject({ kind: 'cloud', userId: 'user-1' });
+    const cloudKey = workspaceStorageKey(SESSION_HISTORY_STORAGE_KEY);
+    window.localStorage.setItem(cloudKey, JSON.stringify([cloudSession]));
+
+    await useAuthStore.getState().signOut();
+    disconnectRuntimeSupabaseConfig();
+    await useAuthStore.getState().initialize();
+    expect(readEffectiveSupabaseConfig()).toMatchObject({ config: null, disabled: true });
+    expect(getActiveWorkspace().kind).toBe('local');
+    expect(useWorkoutStore.getState().sessionHistory.map(session => session.id)).toEqual(['local-1']);
+
+    expect(enableEnvSupabaseConfig()).toBe(true);
+    await useAuthStore.getState().initialize();
+    expect(readEffectiveSupabaseConfig()).toMatchObject({ source: 'env', disabled: false });
+    expect(getActiveWorkspace().kind).toBe('local');
+    expect(useAuthStore.getState().session).toBeNull();
+    expect(useWorkoutStore.getState().sessionHistory.map(session => session.id)).toEqual(['local-1']);
+    expect(JSON.parse(window.localStorage.getItem(cloudKey) || '[]'))
+      .toEqual([expect.objectContaining({ id: 'cloud-1' })]);
+
+    client.auth.signInWithPassword.mockResolvedValue({
+      data: { session: { user: { id: 'user-1' } } },
+      error: null,
+    });
+    await expect(useAuthStore.getState().signIn('rider@example.com', 'secret')).resolves.toBe(true);
+
+    expect(getActiveWorkspace()).toMatchObject({ kind: 'cloud', userId: 'user-1' });
+    expect(useWorkoutStore.getState().sessionHistory.map(session => session.id)).toEqual(['cloud-1']);
+    expect(JSON.parse(window.localStorage.getItem(SESSION_HISTORY_STORAGE_KEY) || '[]'))
+      .toEqual([expect.objectContaining({ id: 'local-1' })]);
   });
 
   it('signs in to the cloud workspace without carrying local sessions into it', async () => {

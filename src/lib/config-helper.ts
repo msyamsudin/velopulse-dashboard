@@ -17,6 +17,13 @@ export interface EffectiveSupabaseConfig {
   disabled: boolean;
 }
 
+export interface EnvSupabaseStatus {
+  configured: boolean;
+  missingFields: string[];
+  /** True when at least one .env value is set, even if it is invalid. */
+  hasAnyValue: boolean;
+}
+
 export const SUPABASE_CONFIG_STORAGE_KEY = 'velopulse_supabase_config';
 
 type StoredSupabaseConfig =
@@ -146,9 +153,24 @@ export function readPublicSupabaseConfig(): PublicSupabaseConfig | null {
   return readEffectiveSupabaseConfig().config;
 }
 
+/** Status of the build .env configuration, including missing fields. */
+export function getEnvSupabaseStatus(): EnvSupabaseStatus {
+  const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key } = getAppConfig();
+  const missingFields: string[] = [];
+
+  if (!isValidSupabaseProjectUrl(url || '')) missingFields.push('NEXT_PUBLIC_SUPABASE_URL');
+  if (!key) missingFields.push('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
+
+  return {
+    configured: missingFields.length === 0,
+    missingFields,
+    hasAnyValue: Boolean(url || key),
+  };
+}
+
 /** True when this build has a valid Supabase configuration from .env. */
 export function hasEnvSupabaseConfig(): boolean {
-  return Boolean(readEnvSupabaseConfig());
+  return getEnvSupabaseStatus().configured;
 }
 
 /**
@@ -211,15 +233,11 @@ export function isSystemConfigured(): {
     };
   }
 
-  const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key } = getAppConfig();
-  const missingFields: string[] = [];
-
-  if (!isValidSupabaseProjectUrl(url || '')) missingFields.push('NEXT_PUBLIC_SUPABASE_URL');
-  if (!key) missingFields.push('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
+  const envStatus = getEnvSupabaseStatus();
 
   return {
     configured: false,
-    missingFields: effective.disabled ? [] : missingFields,
+    missingFields: effective.disabled ? [] : envStatus.missingFields,
     source: null,
     disabled: effective.disabled,
   };

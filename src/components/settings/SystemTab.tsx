@@ -16,8 +16,10 @@ import {
 import {
   disconnectRuntimeSupabaseConfig,
   enableEnvSupabaseConfig,
+  getEnvSupabaseStatus,
   hasEnvSupabaseConfig,
   isValidSupabaseProjectUrl,
+  readPublicSupabaseConfig,
   readRuntimeSupabaseConfig,
   saveRuntimeSupabaseConfig,
   type PublicSupabaseConfig,
@@ -53,7 +55,9 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const configured = Boolean(configState.config);
   const source = configState.source;
-  const envAvailable = hasEnvSupabaseConfig();
+  const envStatus = getEnvSupabaseStatus();
+  const envAvailable = envStatus.configured;
+  const showEnvIncomplete = envStatus.hasAnyValue && !envAvailable;
   const isSignedIn = Boolean(authSession);
 
   const validateInputs = (): PublicSupabaseConfig | null => {
@@ -131,7 +135,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const handleDisconnect = async () => {
     if (busy) return;
-    if (!confirm(t('Disconnect Supabase from this browser? Local data stays on this device and cloud data is not deleted.'))) {
+    if (!confirm(t('Disconnect Supabase from this browser? Local data stays on this device and cloud data is not deleted. The .env configuration is ignored in this browser only, and you can use it again later in Settings > System.'))) {
       return;
     }
 
@@ -150,15 +154,33 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const handleUseEnv = async () => {
     if (busy) return;
+    if (!hasEnvSupabaseConfig()) {
+      setFeedback({ tone: 'error', message: t('This build has no valid .env configuration.') });
+      return;
+    }
+
     setBusy('env');
+    setFeedback({ tone: 'info', message: t('Connecting to Supabase...') });
     try {
+      if (authSession) await signOut();
       if (!enableEnvSupabaseConfig()) {
         setFeedback({ tone: 'error', message: t('This build has no valid .env configuration.') });
         return;
       }
       setUrl('');
       setKey('');
-      setFeedback({ tone: 'success', message: t('Build environment configuration enabled.') });
+      const envConfig = readPublicSupabaseConfig();
+      if (!envConfig) {
+        setFeedback({ tone: 'error', message: t('Supabase configuration is incomplete.') });
+        return;
+      }
+      const result = await probeCloudStatus(envConfig);
+      setFeedback(describeProbe(result));
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        message: error instanceof Error ? error.message : t('Could not test the Supabase connection.'),
+      });
     } finally {
       setBusy(null);
     }
@@ -253,6 +275,14 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
             )}
           </div>
 
+          {showEnvIncomplete && (
+            <p className="mt-2 text-[10px] leading-relaxed text-vp-muted">
+              {t('.env configuration is incomplete. Missing or invalid: {fields}', {
+                fields: envStatus.missingFields.join(', '),
+              })}
+            </p>
+          )}
+
           {configured && isSignedIn && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-vp-accent/20 bg-vp-accent/5 px-3 py-2">
               <span className="min-w-0 truncate text-[11px] text-vp-text">
@@ -342,7 +372,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
               {busy === 'test' ? <Loader2 size={13} className="animate-spin" /> : <Cloud size={13} />}
               {t('Test connection')}
             </button>
-            {!configured && configState.disabled && envAvailable && (
+            {envAvailable && source !== 'env' && (
               <button
                 type="button"
                 onClick={() => { void handleUseEnv(); }}

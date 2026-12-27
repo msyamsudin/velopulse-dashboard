@@ -3,6 +3,7 @@ import {
   disconnectRuntimeSupabaseConfig,
   enableEnvSupabaseConfig,
   getAppConfig,
+  getEnvSupabaseStatus,
   hasEnvSupabaseConfig,
   isSystemConfigured,
   readEffectiveSupabaseConfig,
@@ -190,6 +191,26 @@ describe('config-helper', () => {
       disabled: true,
     });
     expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBe('{"disabled":true}');
+  });
+
+  it('reports partial or invalid env fields', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://project.supabase.co';
+
+    expect(getEnvSupabaseStatus()).toEqual({
+      configured: false,
+      missingFields: ['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'],
+      hasAnyValue: true,
+    });
+    expect(hasEnvSupabaseConfig()).toBe(false);
+    expect(getEnvSupabaseStatus().missingFields).not.toContain('NEXT_PUBLIC_SUPABASE_URL');
+  });
+
+  it('reports no env values when nothing is set', () => {
+    expect(getEnvSupabaseStatus()).toEqual({
+      configured: false,
+      missingFields: ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'],
+      hasAnyValue: false,
+    });
   });
 
   it('rejects invalid runtime configuration', () => {
