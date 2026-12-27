@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { syncSessionToSupabase, mapSupabaseWorkout } from './supabase';
+import { findSupabaseDuplicate, syncSessionToSupabase, mapSupabaseWorkout } from './supabase';
 import type { WorkoutSession } from './types';
 
 const { getSupabaseClient, getSupabaseUserId, update } = vi.hoisted(() => ({
@@ -60,10 +60,50 @@ describe('syncSessionToSupabase dengan sesi demo', () => {
   });
 });
 
+describe('mode lokal tanpa sesi cloud', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('mengembalikan sesi apa adanya tanpa request saat belum ada sesi masuk', async () => {
+    const client = { from: vi.fn() };
+    getSupabaseClient.mockResolvedValue(client);
+    getSupabaseUserId.mockResolvedValue(null);
+    const session = makeSession();
+
+    const result = await syncSessionToSupabase(session);
+
+    expect(result).toBe(session);
+    expect(result.synced_to_supabase).toBe(false);
+    expect(result.supabase_sync_error).toBeUndefined();
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('mengembalikan sesi apa adanya saat Supabase belum dikonfigurasi', async () => {
+    getSupabaseClient.mockResolvedValue(null);
+    getSupabaseUserId.mockResolvedValue(null);
+    const session = makeSession();
+
+    const result = await syncSessionToSupabase(session);
+
+    expect(result).toBe(session);
+    expect(result.synced_to_supabase).toBe(false);
+  });
+
+  it('melewati pengecekan duplikat cloud saat belum ada sesi masuk', async () => {
+    const client = { from: vi.fn() };
+    getSupabaseClient.mockResolvedValue(client);
+    getSupabaseUserId.mockResolvedValue(null);
+
+    expect(await findSupabaseDuplicate(makeSession())).toBeNull();
+    expect(client.from).not.toHaveBeenCalled();
+  });
+});
+
 describe('sinkronisasi berdasarkan ID sesi sumber', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getSupabaseUserId.mockResolvedValue(null);
+    getSupabaseUserId.mockResolvedValue('user-1');
   });
 
   it('memperbarui sesi dengan ID sumber yang sama saat timestamp bertabrakan', async () => {

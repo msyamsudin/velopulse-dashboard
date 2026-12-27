@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { isSystemConfigured } from '@/lib/config-helper';
 import { DEFAULT_PROFILE, type UserProfile } from '@/lib/profile';
 import {
   getLatestRestingHr,
@@ -16,6 +15,7 @@ import {
   loadProfile,
   ProfileClientError,
 } from '@/lib/profile-client';
+import { useSupabaseConfigRevision } from './useSupabaseConfig';
 
 export interface ProfileLoadError {
   code: string;
@@ -28,6 +28,7 @@ export const useAppInitialization = () => {
   const clearStaleData = useBluetoothStore(state => state.clearStaleData);
   const loadHistory = useWorkoutStore(state => state.loadHistory);
   const authUserId = useAuthStore(state => state.session?.user.id ?? null);
+  const configRevision = useSupabaseConfigRevision();
 
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [userProfile, setUserProfileState] = useState(DEFAULT_PROFILE);
@@ -49,6 +50,14 @@ export const useAppInitialization = () => {
   const setUserProfile = useCallback((profile: UserProfile) => {
     setUserProfileState(profile);
     setBodyHistory(recordBodyEntry({ weight: profile.weight, restingHr: profile.restingHr }));
+  }, []);
+
+  /** Resets in-memory profile state after the user deletes local browser data. */
+  const resetLocalProfile = useCallback(() => {
+    setUserProfileState(DEFAULT_PROFILE);
+    setBodyHistory([]);
+    setProfileError(null);
+    setOrphanProfileAvailable(false);
   }, []);
 
   const loadProfileFromCacheOrCloud = useCallback(() => {
@@ -99,7 +108,7 @@ export const useAppInitialization = () => {
 
   useEffect(() => {
     loadProfileFromCacheOrCloud();
-  }, [loadProfileFromCacheOrCloud, authUserId]);
+  }, [loadProfileFromCacheOrCloud, authUserId, configRevision]);
 
   /**
    * Klaim profil lama hanya ditawarkan, tidak pernah dilakukan otomatis:
@@ -163,10 +172,6 @@ export const useAppInitialization = () => {
     return () => clearInterval(interval);
   }, [clearStaleData]);
 
-  // Konfigurasi berasal dari env yang di-inline saat build; nilainya sama di
-  // client dan server, jadi tidak perlu route API.
-  const sysConfigCheck = isSystemConfigured();
-
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
@@ -174,12 +179,12 @@ export const useAppInitialization = () => {
   return {
     userProfile,
     setUserProfile,
+    resetLocalProfile,
     bodyHistory,
     profileStatus,
     profileError,
     orphanProfileAvailable,
     claimOrphanProfile,
     retryProfile: loadProfileFromCacheOrCloud,
-    sysConfigCheck,
   };
 };

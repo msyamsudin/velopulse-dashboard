@@ -388,3 +388,52 @@ export const persistSessionHistory = (sessions: WorkoutSession[]): Promise<void>
 
   return indexedDbWrite;
 };
+
+/**
+ * Clears all workout data stored by this browser (localStorage fallback plus
+ * the IndexedDB database) and cancels any pending debounced write. Used by the
+ * Settings "Delete local data" action.
+ */
+export const clearWorkoutLocalStorage = async (): Promise<void> => {
+  if (typeof window === 'undefined') return;
+
+  if (activeSessionPersistTimer) {
+    clearTimeout(activeSessionPersistTimer);
+    activeSessionPersistTimer = null;
+  }
+  pendingActiveSessionSnapshot = null;
+  lastActiveSessionPersistAt = 0;
+
+  try {
+    localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    localStorage.removeItem(SESSION_HISTORY_STORAGE_KEY);
+  } catch (error) {
+    console.warn('Failed to clear workout localStorage:', error);
+  }
+
+  // Let queued IndexedDB writes settle before closing/deleting the database so
+  // a late write cannot recreate state after the user asked to delete it.
+  await activeSessionIndexedDbQueue.catch(() => undefined);
+  await sessionHistoryIndexedDbQueue.catch(() => undefined);
+  activeSessionIndexedDbQueue = Promise.resolve();
+  sessionHistoryIndexedDbQueue = Promise.resolve();
+
+  if (workoutDatabasePromise) {
+    try {
+      const db = await workoutDatabasePromise;
+      db?.close();
+    } catch {
+      // ignore close failures
+    }
+    workoutDatabasePromise = null;
+  }
+
+  if (typeof indexedDB === 'undefined') return;
+
+  await new Promise<void>((resolve) => {
+    const request = indexedDB.deleteDatabase(WORKOUT_INDEXED_DB_NAME);
+    request.onsuccess = () => resolve();
+    request.onerror = () => resolve();
+    request.onblocked = () => resolve();
+  });
+};

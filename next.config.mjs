@@ -28,6 +28,10 @@ const resolveCommitSha = () => {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Static export: the app runs entirely in the browser (local-first, with
+  // optional direct-to-Supabase sync), so hosting needs no Node server.
+  // `pnpm run build` emits the deployable site into `out/`.
+  output: 'export',
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
     NEXT_PUBLIC_COMMIT_SHA: resolveCommitSha(),

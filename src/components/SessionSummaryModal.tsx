@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Activity, Check, ChevronRight, Download, FlaskConical, Heart, Loader2, Save, Timer, Trash2, Zap } from 'lucide-react';
+import { Activity, Check, ChevronRight, CloudOff, Download, FlaskConical, Heart, Loader2, Save, Timer, Trash2, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { downloadTCX } from '../lib/export-service';
 import { calculateEdwardsTrimp } from '../lib/training-load';
@@ -35,6 +35,8 @@ interface SessionSummaryModalProps {
    * this device only and is never uploaded, so the modal says so before saving.
    */
   simulated?: boolean;
+  /** True when a Supabase project is connected and the rider is signed in. */
+  cloudActive?: boolean;
   /** True while saveSession() is running; drives the progress bar. */
   isSaving?: boolean;
   /** 0–100 save progress reported by the workout store. */
@@ -86,6 +88,7 @@ export const SessionSummaryModal = ({
   history,
   sessionStartTime,
   simulated = false,
+  cloudActive = false,
   isSaving = false,
   saveProgress = 0,
   savePhase = 'idle',
@@ -106,6 +109,7 @@ export const SessionSummaryModal = ({
     history,
     sessionStartTime,
     simulated,
+    cloudActive,
   }));
   const canExport = Boolean(snapshot.history && snapshot.sessionStartTime);
   // Subjective effort is optional and lives only in this modal: the store keeps
@@ -183,6 +187,15 @@ export const SessionSummaryModal = ({
               <FlaskConical size={16} className="mt-0.5 shrink-0 text-vp-warning" />
               <p className="text-xs leading-5 text-vp-text/85">
                 {t('Demo session: saved on this device only and never uploaded to Supabase.')}
+              </p>
+            </div>
+          )}
+
+          {!snapshot.simulated && !snapshot.cloudActive && (
+            <div className="flex items-start gap-3 rounded-lg border border-vp-border bg-vp-accent/[0.025] p-4">
+              <CloudOff size={16} className="mt-0.5 shrink-0 text-vp-muted" />
+              <p className="text-xs leading-5 text-vp-text/85">
+                {t('Local mode: this workout will be saved in this browser only. Export it for a copy, or connect Supabase in Settings to sync later.')}
               </p>
             </div>
           )}
@@ -282,7 +295,9 @@ export const SessionSummaryModal = ({
               </div>
               <p className="mt-2 text-xs text-vp-muted">
                 {isDone
-                  ? t('Workout saved to this device and synced to the cloud.')
+                  ? (snapshot.simulated || !snapshot.cloudActive)
+                    ? t('Workout saved on this device.')
+                    : t('Workout saved to this device and synced to the cloud.')
                   : t('Please keep this window open until saving finishes.')}
               </p>
             </div>

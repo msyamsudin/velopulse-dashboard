@@ -1,4 +1,4 @@
-import { Activity, Bike, Compass, Flame, FlaskConical, Heart, Maximize2, Minimize2, Radio, RefreshCw, Route, Square, Timer, Zap, Trophy } from 'lucide-react';
+import { Activity, Bike, Cloud, CloudOff, Compass, Flame, FlaskConical, Heart, Maximize2, Minimize2, Radio, RefreshCw, Route, Square, Timer, Zap, Trophy } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { getActiveHrZoneIndex, HR_ZONES } from '@/lib/constants';
 import { calculateEdwardsTrimp } from '@/lib/training-load';
@@ -34,6 +34,8 @@ interface RecordingCockpitProps {
   /** Re-open the Web Bluetooth picker for the HR strap / bike without stopping the session. */
   onReconnectHr?: () => void;
   onReconnectBike?: () => void;
+  /** Where the finished workout will be stored: this browser or Supabase. */
+  storageMode?: 'local' | 'cloud';
 }
 
 interface MainEngineCardProps {
@@ -214,8 +216,10 @@ export const RecordingCockpit = ({
   onStopSession,
   onReconnectHr,
   onReconnectBike,
+  storageMode = 'local',
 }: RecordingCockpitProps) => {
   const { t } = useI18n();
+  const isCloudMode = storageMode === 'cloud';
   const [hudView, setHudView] = useState<'pro' | 'focus'>('pro');
   const [showRecordPacer, setShowRecordPacer] = useState(false);
 
@@ -321,6 +325,23 @@ export const RecordingCockpit = ({
 
         {/* Center: Device & Metric Badges */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* Active storage mode: this browser (local) or the user's Supabase */}
+          <div
+            title={isCloudMode
+              ? t('Cloud mode — workouts sync to your Supabase project.')
+              : t('Local mode — workouts stay in this browser.')}
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-mono ${
+              isCloudMode
+                ? 'border-vp-accent/30 bg-vp-accent/10 text-vp-accent'
+                : 'border-vp-border bg-vp-accent/[0.03] text-vp-muted'
+            }`}
+          >
+            {isCloudMode ? <Cloud size={12} /> : <CloudOff size={12} />}
+            <span className="font-bold tracking-wider uppercase">
+              {isCloudMode ? t('Cloud') : t('Local')}
+            </span>
+          </div>
+
           {/* Mode demo: telemetri sintetis dari simulator, bukan perangkat BLE */}
           {isSimulating && (
             <div

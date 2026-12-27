@@ -1,12 +1,180 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle, AlertCircle, Server } from 'lucide-react';
-import { isSystemConfigured } from '@/lib/config-helper';
+import {
+  AlertCircle,
+  CheckCircle,
+  Cloud,
+  CloudOff,
+  Database,
+  Loader2,
+  LogIn,
+  LogOut,
+  Plug,
+  Server,
+  Trash2,
+} from 'lucide-react';
+import {
+  disconnectRuntimeSupabaseConfig,
+  isValidSupabaseProjectUrl,
+  readRuntimeSupabaseConfig,
+  saveRuntimeSupabaseConfig,
+  type PublicSupabaseConfig,
+} from '@/lib/config-helper';
+import { probeCloudStatus, type CloudStatus } from '@/hooks/useConnectionStatus';
+import { useSupabaseConfig } from '@/hooks/useSupabaseConfig';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useWorkoutStore } from '@/store/useWorkoutStore';
 import { APP_VERSION, formatBuildDate, shortSha } from '@/lib/version';
 import { useI18n } from '@/i18n';
 
-export const SystemTab = () => {
+interface SystemTabProps {
+  onDeleteLocalData?: () => Promise<void> | void;
+  onRequestSignIn?: () => void;
+}
+
+type Feedback = { tone: 'success' | 'error' | 'info'; message: string };
+type BusyAction = 'save' | 'test' | 'disconnect' | 'delete' | null;
+
+export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps) => {
   const { t } = useI18n();
-  const { configured, missingFields } = isSystemConfigured();
+  const configState = useSupabaseConfig();
+  const authSession = useAuthStore(state => state.session);
+  const signOut = useAuthStore(state => state.signOut);
+  const isRecording = useWorkoutStore(state => state.isRecording);
+
+  const stored = readRuntimeSupabaseConfig();
+  const [url, setUrl] = useState(stored?.url ?? '');
+  const [key, setKey] = useState(stored?.key ?? '');
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<Feedback | null>(null);
+  const [busy, setBusy] = useState<BusyAction>(null);
+
+  const configured = Boolean(configState.config);
+  const source = configState.source;
+  const isSignedIn = Boolean(authSession);
+
+  const validateInputs = (): PublicSupabaseConfig | null => {
+    const candidate = { url: url.trim(), key: key.trim() };
+    if (!isValidSupabaseProjectUrl(candidate.url)) {
+      setFeedback({
+        tone: 'error',
+        message: t('Enter a valid HTTPS Supabase Project URL (for example https://your-project.supabase.co, without /rest/v1).'),
+      });
+      return null;
+    }
+    if (!candidate.key) {
+      setFeedback({ tone: 'error', message: t('Enter the Supabase publishable key.') });
+      return null;
+    }
+    return candidate;
+  };
+
+  const describeProbe = (result: CloudStatus): Feedback => {
+    switch (result.state) {
+      case 'ok':
+        return { tone: 'success', message: t('Connection OK. Your Supabase project is reachable.') };
+      case 'offline':
+        return { tone: 'error', message: t('You are offline. The connection test could not run.') };
+      case 'config-missing':
+        return { tone: 'error', message: t('Supabase configuration is incomplete.') };
+      case 'unreachable':
+        return { tone: 'error', message: result.detail.userMessage };
+    }
+  };
+
+  const handleSave = async () => {
+    if (busy) return;
+    const candidate = validateInputs();
+    if (!candidate) return;
+
+    setBusy('save');
+    setFeedback({ tone: 'info', message: t('Connecting to Supabase...') });
+    try {
+      if (authSession) await signOut();
+      const saved = saveRuntimeSupabaseConfig(candidate);
+      setUrl(saved.url);
+      setKey(saved.key);
+      const result = await probeCloudStatus(saved);
+      setFeedback(describeProbe(result));
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        message: error instanceof Error ? error.message : t('Could not save Supabase configuration.'),
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleTest = async () => {
+    if (busy) return;
+    const candidate = validateInputs();
+    if (!candidate) return;
+
+    setBusy('test');
+    setFeedback({ tone: 'info', message: t('Testing connection...') });
+    try {
+      const result = await probeCloudStatus(candidate);
+      setFeedback(describeProbe(result));
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        message: error instanceof Error ? error.message : t('Could not test the Supabase connection.'),
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (busy) return;
+    if (!confirm(t('Disconnect Supabase from this browser? Local data stays on this device and cloud data is not deleted.'))) {
+      return;
+    }
+
+    setBusy('disconnect');
+    try {
+      if (authSession) await signOut();
+      disconnectRuntimeSupabaseConfig();
+      useWorkoutStore.getState().clearSupabaseSyncError();
+      setUrl('');
+      setKey('');
+      setFeedback({ tone: 'success', message: t('Disconnected. The app is now in local mode.') });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleDeleteLocalData = async () => {
+    if (!onDeleteLocalData || busy) return;
+    if (!confirm(t('Delete all local data from this browser? Profile, workout history, and body history stored here will be removed. Cloud data and Supabase connection settings are not affected.'))) {
+      return;
+    }
+
+    setBusy('delete');
+    setDeleteNotice(null);
+    try {
+      await onDeleteLocalData();
+      setDeleteNotice({ tone: 'success', message: t('Local data deleted.') });
+    } catch (error) {
+      setDeleteNotice({
+        tone: 'error',
+        message: error instanceof Error ? error.message : t('Could not delete local data.'),
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const feedbackClass = feedback?.tone === 'success'
+    ? 'border-vp-accent/30 bg-vp-accent/8 text-vp-accent'
+    : feedback?.tone === 'error'
+      ? 'border-vp-danger/35 bg-vp-danger/10 text-vp-danger'
+      : 'border-vp-info/30 bg-vp-info/10 text-vp-info';
+
+  const deleteNoticeClass = deleteNotice?.tone === 'success'
+    ? 'border-vp-accent/30 bg-vp-accent/8 text-vp-accent'
+    : 'border-vp-danger/35 bg-vp-danger/10 text-vp-danger';
 
   return (
     <motion.div
@@ -17,29 +185,197 @@ export const SystemTab = () => {
       className="space-y-6"
     >
       <div className="space-y-4">
-        <div role="status" className="rounded-lg border border-vp-info/25 bg-vp-info/5 p-4">
-          <p className="text-xs font-semibold text-vp-text">{t('Supabase configuration')}</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-vp-muted">
-            {t('Supabase URL (full https:// Project URL) and publishable key come from environment variables. Edit .env, then rebuild the app.')}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px]">
+        {/* Cloud sync configuration */}
+        <div className="rounded-lg border border-vp-border bg-vp-accent/[0.025] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-2 text-xs font-semibold text-vp-text">
+                {configured ? <Cloud size={14} className="text-vp-accent" /> : <CloudOff size={14} className="text-vp-muted" />}
+                {t('Cloud sync (Supabase)')}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-vp-muted">
+                {t('Optional. Your workouts and profile are saved in this browser by default. Add your own Supabase project only if you want to sync across devices.')}
+              </p>
+            </div>
+            <span className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] ${
+              configured
+                ? 'border-vp-accent/30 bg-vp-accent/10 text-vp-accent'
+                : 'border-vp-border bg-vp-accent/[0.03] text-vp-muted'
+            }`}>
+              {configured ? t('Cloud configured') : t('Local mode')}
+            </span>
+          </div>
+
+          <div className="mt-3 space-y-1 text-[10px] font-mono uppercase tracking-[0.12em]">
             {configured ? (
-              <>
-                <CheckCircle size={12} className="text-vp-accent" />
-                <span className="text-vp-accent">{t('Configured')}</span>
-              </>
+              <p className="flex items-center gap-2 text-vp-accent">
+                <CheckCircle size={12} />
+                {source === 'env'
+                  ? t('Using build environment configuration')
+                  : t('Using configuration saved in this browser')}
+              </p>
+            ) : configState.disabled ? (
+              <p className="flex items-center gap-2 text-vp-muted">
+                <AlertCircle size={12} />
+                {t('Disconnected in this browser')}
+              </p>
             ) : (
-              <>
-                <AlertCircle size={12} className="text-vp-danger" />
-                <span className="text-vp-danger">{t('Not configured')}</span>
-                {missingFields.length > 0 && (
-                  <span className="text-vp-muted">
-                    {t('Missing fields: {fields}', { fields: missingFields.join(', ') })}
-                  </span>
-                )}
-              </>
+              <p className="flex items-center gap-2 text-vp-muted">
+                <Database size={12} />
+                {t('No Supabase project configured')}
+              </p>
             )}
           </div>
+
+          {configured && isSignedIn && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-vp-accent/20 bg-vp-accent/5 px-3 py-2">
+              <span className="min-w-0 truncate text-[11px] text-vp-text">
+                {t('Signed in as {email}', { email: authSession?.user.email ?? '—' })}
+              </span>
+              <button
+                type="button"
+                onClick={() => { void signOut(); }}
+                disabled={busy !== null}
+                className="vp-button vp-focus-ring"
+              >
+                <LogOut size={12} />
+                {t('Sign out')}
+              </button>
+            </div>
+          )}
+
+          {configured && !isSignedIn && onRequestSignIn && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-vp-info/25 bg-vp-info/5 px-3 py-2">
+              <span className="text-[11px] text-vp-text/85">
+                {t('Sign in to sync profile and workouts to your Supabase project.')}
+              </span>
+              <button
+                type="button"
+                onClick={onRequestSignIn}
+                disabled={busy !== null}
+                className="vp-button vp-button-primary vp-focus-ring"
+              >
+                <LogIn size={12} />
+                {t('Sign in to sync')}
+              </button>
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-1 gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor="supabase-project-url" className="vp-label text-[9px]">
+                {t('Supabase Project URL')}
+              </label>
+              <input
+                id="supabase-project-url"
+                type="text"
+                value={url}
+                onChange={event => setUrl(event.target.value)}
+                placeholder="https://your-project.supabase.co"
+                autoComplete="off"
+                spellCheck={false}
+                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-bg/60 px-3 py-2.5 font-mono text-xs text-vp-text outline-none transition-colors placeholder:text-vp-muted focus:border-vp-accent/40"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="supabase-publishable-key" className="vp-label text-[9px]">
+                {t('Supabase publishable key')}
+              </label>
+              <input
+                id="supabase-publishable-key"
+                type="text"
+                value={key}
+                onChange={event => setKey(event.target.value)}
+                placeholder="sb_publishable_..."
+                autoComplete="off"
+                spellCheck={false}
+                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-bg/60 px-3 py-2.5 font-mono text-xs text-vp-text outline-none transition-colors placeholder:text-vp-muted focus:border-vp-accent/40"
+              />
+              <p className="text-[10px] leading-relaxed text-vp-muted">
+                {t('Find the Project URL under Project Settings > Data API and the publishable key under API Keys. Never paste a service_role or secret key.')}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { void handleSave(); }}
+              disabled={busy !== null}
+              className="vp-button vp-button-primary vp-focus-ring"
+            >
+              {busy === 'save' ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />}
+              {t('Save & connect')}
+            </button>
+            <button
+              type="button"
+              onClick={() => { void handleTest(); }}
+              disabled={busy !== null}
+              className="vp-button vp-focus-ring"
+            >
+              {busy === 'test' ? <Loader2 size={13} className="animate-spin" /> : <Cloud size={13} />}
+              {t('Test connection')}
+            </button>
+            {configured && (
+              <button
+                type="button"
+                onClick={() => { void handleDisconnect(); }}
+                disabled={busy !== null}
+                className="vp-button vp-button-danger vp-focus-ring"
+              >
+                {busy === 'disconnect' ? <Loader2 size={13} className="animate-spin" /> : <CloudOff size={13} />}
+                {t('Disconnect')}
+              </button>
+            )}
+          </div>
+
+          {feedback && (
+            <div role="status" className={`mt-3 rounded-md border px-3 py-2 text-[11px] leading-relaxed ${feedbackClass}`}>
+              {feedback.message}
+            </div>
+          )}
+        </div>
+
+        {/* Short schema setup guidance */}
+        <div className="rounded-lg border border-vp-info/25 bg-vp-info/5 p-4">
+          <p className="text-xs font-semibold text-vp-text">{t('Prepare your Supabase project')}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-vp-muted">
+            {t('Open your Supabase project, paste the contents of supabase/schema.sql into the SQL Editor, and run it once. That creates the tables, row-level security policies, and helper functions this app needs.')}
+          </p>
+        </div>
+
+        {/* Delete local data */}
+        <div className="rounded-lg border border-vp-danger/25 bg-vp-danger/5 p-4">
+          <p className="flex items-center gap-2 text-xs font-semibold text-vp-text">
+            <Trash2 size={14} className="text-vp-danger" />
+            {t('Local browser data')}
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-vp-muted">
+            {t('Workouts, profile, and body history are stored in this browser so you can record without an account. Delete them here at any time; export first if you want a copy.')}
+          </p>
+          {onDeleteLocalData && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => { void handleDeleteLocalData(); }}
+                disabled={busy !== null || isRecording}
+                className="vp-button vp-button-danger vp-focus-ring"
+              >
+                {busy === 'delete' ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                {t('Delete local data')}
+              </button>
+              {isRecording && (
+                <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-vp-muted">
+                  {t('Stop the active workout before deleting local data.')}
+                </span>
+              )}
+            </div>
+          )}
+          {deleteNotice && (
+            <div role="status" className={`mt-3 rounded-md border px-3 py-2 text-[11px] leading-relaxed ${deleteNoticeClass}`}>
+              {deleteNotice.message}
+            </div>
+          )}
         </div>
 
         {/* Build identity — the deployment the user is actually running. */}

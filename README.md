@@ -1,14 +1,15 @@
 # VeloPulse Dashboard
 
-Dashboard fitness untuk memvisualisasikan data latihan. Data dapat disimpan
-secara lokal di perangkat atau disinkronkan ke Supabase per akun.
+Dashboard fitness untuk memvisualisasikan data latihan. Aplikasi berjalan
+lokal di browser secara bawaan; sinkronisasi Supabase bersifat opsional dan
+dikonfigurasi saat aplikasi berjalan dengan proyek milik pengguna sendiri.
 
 ## Prasyarat
 
 - **Node.js 24** — versi terkunci di `.nvmrc` / `.node-version`.
 - **pnpm** — versi tercantum di field `packageManager` pada `package.json`;
   aktifkan lewat `corepack enable` bila belum tersedia.
-- **Proyek Supabase** untuk sinkronisasi cloud.
+- **Proyek Supabase** (opsional) hanya untuk sinkronisasi cloud antarperangkat.
 
 ## Instalasi
 
@@ -20,60 +21,66 @@ secara lokal di perangkat atau disinkronkan ke Supabase per akun.
    pnpm install
    ```
 
-2. Siapkan proyek Supabase:
-
-   - Buat proyek di [Supabase.com](https://supabase.com/).
-   - Salin **Project URL** dari **Project Settings > Data API**.
-   - Salin **Publishable key** (`sb_publishable_...`) dari **Project Settings >
-     API Keys**. Jangan memakai secret key (`sb_secret_...`) di sisi klien.
-   - Buka **Authentication > Providers > Email**, aktifkan provider **Email**.
-     Nyalakan **Enable Sign ups** bila pengguna boleh mendaftar dari aplikasi.
-   - Di **SQL Editor**, jalankan seluruh isi [`supabase/schema.sql`](supabase/schema.sql).
-     Berkas itu membuat tabel, index, constraint, trigger, function, dan policy
-     RLS yang dibutuhkan aplikasi. Lihat
-     [spesifikasi skema](supabase/README.md).
-
-3. Buat `.env` dari templat lalu isi nilainya:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_publishable_key
-   ```
-
-   - `NEXT_PUBLIC_SUPABASE_URL` wajib Project URL lengkap dengan `https://`,
-     misalnya `https://abcdefghijklmnop.supabase.co`. Jangan hanya menulis
-     `abcdefghijklmnop.supabase.co` dan jangan menambahkan path seperti `/rest/v1`.
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` diisi publishable key proyek.
-   - Jangan mengapit nilai dengan tanda kutip atau menambahkan spasi.
-
-   Nilai `NEXT_PUBLIC_*` dibaca saat build. Setelah mengubah `.env`, jalankan
-   ulang `pnpm run build`; restart server saja tidak memuat nilai baru.
-
-4. Jalankan aplikasi:
+2. Jalankan aplikasi:
 
    ```bash
    pnpm run dev
    ```
 
-   Buka [http://localhost:3000](http://localhost:3000).
+   Buka [http://localhost:3000](http://localhost:3000). Tanpa konfigurasi
+   Supabase, aplikasi langsung berjalan dalam mode lokal: profil dan latihan
+   tersimpan di browser ini dan dapat diekspor dari menu ekspor yang ada.
+
+3. (Opsional) Hubungkan proyek Supabase Anda sendiri untuk sinkronisasi cloud:
+
+   - Buat proyek di [Supabase.com](https://supabase.com/).
+   - Di **SQL Editor**, jalankan seluruh isi
+     [`supabase/schema.sql`](supabase/schema.sql) sekali. Berkas itu membuat
+     tabel, index, constraint, trigger, function, dan policy RLS yang dibutuhkan
+     aplikasi. Lihat [spesifikasi skema](supabase/README.md).
+   - Buka **Authentication > Providers > Email**, aktifkan provider **Email**.
+     Nyalakan **Enable Sign ups** bila pengguna boleh mendaftar dari aplikasi.
+   - Buka aplikasi, masuk ke **Settings > System**, lalu isi **Project URL** dari
+     **Project Settings > Data API** dan **Publishable key**
+     (`sb_publishable_...`) dari **Project Settings > API Keys**. Jangan memakai
+     secret key (`sb_secret_...`) di sisi klien.
+   - Klik **Save & connect**, lalu masuk/buat akun. Kredensial tersimpan hanya
+     di browser Anda dan dapat diputuskan kapan saja lewat **Disconnect**.
+
+   Untuk build pribadi, nilai default juga dapat ditanam saat build lewat `.env`
+   (lihat `.env.example`). Konfigurasi runtime di browser tetap mengalahkan
+   nilai build, dan tombol **Disconnect** menonaktifkannya. Jangan menanamkan
+   kredensial proyek pribadi ke build publik.
 
 ## Build produksi
 
 ```bash
 pnpm run build
-pnpm run start
 ```
+
+Karena aplikasi sepenuhnya berjalan di browser, build memakai static export
+dan menghasilkan situs statis di direktori `out/`. Tidak perlu server Node di
+produksi; unggah `out/` ke hosting statis seperti Cloudflare Pages (build
+command `pnpm run build`, output directory `out`) atau pratinjau lokal dengan
+`pnpm dlx serve out`.
+
+Build tidak memerlukan Supabase. Tanpa `.env` atau konfigurasi runtime, tidak
+ada permintaan jaringan ke Supabase.
 
 ## Penggunaan
 
-- Layar **Masuk** menyediakan pendaftaran dan login dengan email/password. Data
-  cloud tiap akun dibatasi oleh policy RLS Supabase berdasarkan `auth.uid()`.
-- Tombol **Continue without account** menjalankan aplikasi dalam mode lokal:
-  data tetap di perangkat dan disinkronkan ke cloud setelah Anda masuk.
+- **Mode lokal** adalah bawaan: profil, riwayat latihan, dan riwayat tubuh
+  tersimpan di browser (localStorage + IndexedDB) tanpa akun. Indikator
+  **Local**/**Cloud** tampil di cockpit selama latihan.
+- **Settings > System** menyimpan URL dan publishable key proyek Supabase milik
+  Anda sendiri di browser ini, menguji koneksi, serta menyediakan tombol
+  **Disconnect** dan **Delete local data**. Menghapus data lokal tidak menyentuh
+  data cloud maupun pengaturan koneksi.
+- Bila Supabase terhubung dan Anda masuk, data cloud tiap akun dibatasi policy
+  RLS berdasarkan `auth.uid()`. Sesi yang belum tersinkron (misalnya saat
+  luring) masuk antrean dan dicoba ulang otomatis saat koneksi pulih.
+- Ekspor latihan (TCX/CSV/JSON/PDF atau gabungan TCX/ZIP) tetap tersedia
+  manual dari menu ekspor; tidak ada unduhan otomatis setelah menyimpan.
 - Status konfigurasi dan identitas build tampil di **Settings > System**.
 
 ## Pemeriksaan pengembangan

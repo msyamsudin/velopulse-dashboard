@@ -21,6 +21,8 @@ interface SettingsModalProps {
   onRetryProfile?: () => void;
   /** Membuka tes FTP dari tab Profil; App menutup Settings lebih dulu. */
   onStartFtpTest?: () => void;
+  onDeleteLocalData?: () => Promise<void> | void;
+  onRequestSignIn?: () => void;
 }
 
 type SaveState = { status: 'idle' | 'saving' | 'success' | 'error'; message: string };
@@ -36,6 +38,8 @@ export const SettingsModal = ({
   profileError,
   onRetryProfile,
   onStartFtpTest,
+  onDeleteLocalData,
+  onRequestSignIn,
 }: SettingsModalProps) => {
   const { locale, setLocale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<'profile' | 'system'>(initialTab);
@@ -135,7 +139,10 @@ export const SettingsModal = ({
                 onMeasureFtp={profileStatus === 'ready' ? onStartFtpTest : undefined}
               />
             ) : (
-              <SystemTab />
+              <SystemTab
+                onDeleteLocalData={onDeleteLocalData}
+                onRequestSignIn={onRequestSignIn}
+              />
             )}
           </AnimatePresence>
         </div>

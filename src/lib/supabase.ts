@@ -3,25 +3,28 @@ import { readPublicSupabaseConfig } from './config-helper';
 import { buildLogTag } from './version';
 
 let supabaseClient: SupabaseClient | null = null;
+let supabaseClientFingerprint: string | null = null;
 
 /**
- * Returns a Supabase client from the public env vars, or null when the URL or
- * publishable key is missing/invalid. `NEXT_PUBLIC_*` values are inlined at build
- * time, so this works on both client and server.
+ * Returns a Supabase client for the active configuration (runtime browser
+ * config first, optional build-time env fallback), or null when cloud sync is
+ * not configured. In local mode this makes no network request at all.
  */
 export const getSupabaseClient = async (): Promise<SupabaseClient | null> => {
-  if (supabaseClient) return supabaseClient;
-
   const config = readPublicSupabaseConfig();
   if (!config) {
-    console.warn(
-      '[Supabase] URL or publishable key is empty/invalid. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.',
-      buildLogTag()
-    );
+    supabaseClient = null;
+    supabaseClientFingerprint = null;
     return null;
   }
 
+  const fingerprint = `${config.url}\n${config.key}`;
+  if (supabaseClient && supabaseClientFingerprint === fingerprint) {
+    return supabaseClient;
+  }
+
   supabaseClient = createClient(config.url, config.key);
+  supabaseClientFingerprint = fingerprint;
   return supabaseClient;
 };
 

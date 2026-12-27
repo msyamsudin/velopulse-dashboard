@@ -16,7 +16,6 @@ const renderLanding = (orphanProfileAvailable: boolean, onClaim = vi.fn(async ()
     <I18nProvider>
       <SetupLanding
         onInitialize={vi.fn()}
-        missingFields={[]}
         isProfileMissing
         orphanProfileAvailable={orphanProfileAvailable}
         onClaimOrphanProfile={onClaim}

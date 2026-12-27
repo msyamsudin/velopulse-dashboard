@@ -25,6 +25,12 @@ const runPostAuthSync = async () => {
   store.loadHistoryFromSupabase();
 };
 
+const stopAuthSubscription = () => {
+  if (unsubscribeAuth) unsubscribeAuth();
+  unsubscribeAuth = null;
+  currentClient = null;
+};
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   loading: false,
@@ -32,16 +38,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   notice: null,
 
   initialize: async () => {
-    set({ loading: true });
+    set({ loading: true, error: null, notice: null });
     const client = await getSupabaseClient();
     if (!client) {
-      set({ loading: false });
+      stopAuthSubscription();
+      set({ session: null, loading: false });
       return;
     }
 
-    // Subscribe once per client instance.
+    // Subscribe once per client instance. When the runtime config changes,
+    // getSupabaseClient() returns a new client and we move the listener over.
     if (currentClient !== client) {
-      if (unsubscribeAuth) unsubscribeAuth();
+      stopAuthSubscription();
       currentClient = client;
       const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
         set({ session, loading: false, error: null });
@@ -127,6 +135,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } catch (err) {
       console.warn('[Auth] Sign out failed:', err);
+      try {
+        // Clear the local session even when the network/revocation fails.
+        const client = await getSupabaseClient();
+        if (client) await client.auth.signOut({ scope: 'local' });
+      } catch {
+        // Nothing else to clear.
+      }
     }
     set({ session: null });
   },

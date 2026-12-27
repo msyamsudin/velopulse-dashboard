@@ -20,7 +20,7 @@ const SUCCESS_DISMISS_MS = 5_000;
  * Triggering on the probe result (rather than the raw 'online' event) avoids
  * false attempts when the network is back but Supabase itself is still down.
  */
-export const useAutoSync = (status: CloudStatus | null) => {
+export const useAutoSync = (status: CloudStatus | null, enabled = true) => {
   const syncPendingSupabaseSessions = useWorkoutStore(state => state.syncPendingSupabaseSessions);
   const [notice, setNotice] = useState<AutoSyncNotice | null>(null);
   const wasProblematic = useRef(false);
@@ -76,7 +76,9 @@ export const useAutoSync = (status: CloudStatus | null) => {
   // Fire once the cloud becomes reachable again after a problem. Deferred out
   // of the effect body (callback-based) to satisfy react-hooks/set-state-in-effect.
   useEffect(() => {
-    if (!status) return;
+    // Local mode or a configured-but-signed-out browser has nothing cloud
+    // writable yet; sign-in already triggers its own pending sync.
+    if (!enabled || !status) return;
 
     if (
       status.state === 'offline' ||
@@ -92,7 +94,7 @@ export const useAutoSync = (status: CloudStatus | null) => {
       const timer = setTimeout(runAutoSync, 0);
       return () => clearTimeout(timer);
     }
-  }, [status, runAutoSync]);
+  }, [enabled, status, runAutoSync]);
 
   return { autoSyncNotice: notice, dismissAutoSyncNotice: dismiss };
 };

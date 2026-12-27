@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ShieldCheck, ArrowRight, LogIn, Settings, Activity, Zap, Server, User, AlertTriangle, RefreshCw } from 'lucide-react';
+import { ShieldCheck, ArrowRight, LogIn, Settings, Activity, Zap, HardDrive, User, AlertTriangle, RefreshCw } from 'lucide-react';
 import { APP_VERSION } from '@/lib/version';
 import { useI18n } from '@/i18n';
 
@@ -12,8 +12,6 @@ export interface ConnectionError {
 
 interface SetupLandingProps {
   onInitialize: () => void;
-  needsSystemSetup?: boolean;
-  missingFields: string[];
   isProfileMissing?: boolean;
   connectionError?: ConnectionError | null;
   onRetryConnection?: () => void;
@@ -33,8 +31,6 @@ const ERROR_TITLE: Record<string, string> = {
 
 export const SetupLanding = ({
   onInitialize,
-  needsSystemSetup = false,
-  missingFields,
   isProfileMissing,
   connectionError,
   onRetryConnection,
@@ -62,51 +58,33 @@ export const SetupLanding = ({
                 <div className="flex items-center gap-3 text-hw-accent mb-2">
                   <Activity size={24} className="animate-pulse" />
                   <span className="text-[10px] font-mono uppercase tracking-[0.4em] font-bold">
-                    {t(needsSystemSetup ? 'Connect Supabase to continue' : 'Setup needed to continue')}
+                    {t('Setup needed to continue')}
                   </span>
                 </div>
                 <h1 className="text-5xl font-black tracking-tighter leading-[1.1]">
-                  {needsSystemSetup ? (
-                    <>{t('Connect your')} <br /><span className="text-hw-accent">{t('Supabase project')}</span></>
-                  ) : (
-                    <>{t('WELCOME TO')} <br /><span className="text-hw-accent">VELOPULSE</span> PRO</>
-                  )}
+                  <>{t('WELCOME TO')} <br /><span className="text-hw-accent">VELOPULSE</span> PRO</>
                 </h1>
                 <p className="text-hw-muted text-sm leading-relaxed max-w-md">
-                  {t(needsSystemSetup
-                    ? 'This app needs a one-time connection to its Supabase project. The app manager can find the Project URL (https://<project-ref>.supabase.co) under Project Settings > Data API and the publishable key under API Keys.'
-                    : 'Your profile could not be loaded. Check the message below, then retry the connection or contact the app manager.')}
+                  {t('Your profile could not be loaded. Check the message below, then retry the connection or open settings.')}
                 </p>
               </div>
 
-              {needsSystemSetup && (
-                <div role="status" className="rounded-xl border border-hw-accent/30 bg-hw-accent/5 p-4">
-                  <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-hw-accent">
-                    {t('What to do next')}
-                  </p>
-                  <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-hw-text/80">
-                    <li>{t('Set NEXT_PUBLIC_SUPABASE_URL (full https:// Project URL, without /rest/v1) and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env, then rebuild the app.')}</li>
-                    <li>{t('Reload this page; the sign-in screen opens next.')}</li>
-                  </ol>
-                </div>
-              )}
-
-              {!needsSystemSetup && <div className="space-y-4">
-                <h3 className="text-[10px] font-mono uppercase tracking-widest text-hw-muted">{t('Connection Checklist:')}</h3>
+              <div className="space-y-4">
+                <h3 className="text-[10px] font-mono uppercase tracking-widest text-hw-muted">{t('Setup checklist:')}</h3>
                 <div className="grid grid-cols-1 gap-3">
                   <CheckItem
-                    label={t('Supabase Cloud Database')}
-                    icon={<Server size={14} />}
-                    isMissing={missingFields.some(f => f.includes('SUPABASE'))}
-                    isError={!!connectionError}
+                    label={t('Local browser storage')}
+                    icon={<HardDrive size={14} />}
+                    isMissing={false}
                   />
                   <CheckItem
                     label={t('User Profile Setup (Age, Weight, FTP)')}
                     icon={<User size={14} />}
                     isMissing={!!isProfileMissing}
+                    isError={!!connectionError}
                   />
                 </div>
-              </div>}
+              </div>
 
               {connectionError && (
                 <motion.div
@@ -165,7 +143,7 @@ export const SetupLanding = ({
                   className="group relative flex items-center justify-center gap-4 px-8 py-4 bg-hw-accent text-hw-bg font-black uppercase tracking-widest text-xs rounded-full overflow-hidden transition-all hover:scale-105 active:scale-95 w-fit"
                 >
                   <span className="relative z-10 flex items-center gap-2">
-                    {t(needsSystemSetup ? 'Set up Supabase connection' : 'Open setup settings')} <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                    {t('Open setup settings')} <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                   </span>
                   <div className="absolute inset-0 bg-vp-accent/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                 </button>

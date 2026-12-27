@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { readPublicSupabaseConfig } from '@/lib/config-helper';
+import { readPublicSupabaseConfig, type PublicSupabaseConfig } from '@/lib/config-helper';
 import { classifySupabaseError, SupabaseErrorInfo } from '@/lib/supabase-errors';
+import { useSupabaseConfigRevision } from './useSupabaseConfig';
 
 export type CloudStatus =
   | { state: 'ok' }
@@ -45,18 +46,28 @@ const getProbeClient = (url: string, key: string): SupabaseClient => {
 
 /**
  * Lightweight probe that distinguishes the failure modes the UI cares about:
- *  - config is missing entirely (env vars not set),
+ *  - cloud sync is not configured (local mode),
  *  - the app has no network connection,
  *  - Supabase itself is unreachable / paused / rejecting the publishable key.
+ *
+ * When there is no configuration this returns immediately without making any
+ * request. An explicit `configOverride` lets Settings test credentials before
+ * saving them.
  */
-export const probeCloudStatus = async (): Promise<CloudStatus> => {
+export const probeCloudStatus = async (
+  configOverride?: PublicSupabaseConfig | null
+): Promise<CloudStatus> => {
+  const config = configOverride === undefined ? readPublicSupabaseConfig() : configOverride;
+  if (!config) {
+    return { state: 'config-missing' };
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
 
   try {
-    const config = readPublicSupabaseConfig();
-    if (!config) {
-      return { state: 'config-missing' };
+    if (!isBrowserOnline()) {
+      return { state: 'offline' };
     }
 
     const client = getProbeClient(config.url, config.key);
@@ -78,11 +89,13 @@ export const probeCloudStatus = async (): Promise<CloudStatus> => {
  * Tracks the connection state for the cloud indicator:
  *  - 'offline' is driven by the browser's online/offline events,
  *  - everything else comes from a periodic (60s) probe, re-run immediately
- *    whenever the connection comes back or the tab becomes visible.
+ *    whenever the connection comes back, the tab becomes visible, or the
+ *    user saves/disconnects a Supabase project.
  */
 export const useConnectionStatus = () => {
   const [status, setStatus] = useState<CloudStatus | null>(null);
   const inFlight = useRef(false);
+  const configRevision = useSupabaseConfigRevision();
 
   const runProbe = useCallback(async () => {
     if (typeof window === 'undefined') return;
@@ -133,7 +146,7 @@ export const useConnectionStatus = () => {
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [runProbe]);
+  }, [runProbe, configRevision]);
 
   return { status };
 };

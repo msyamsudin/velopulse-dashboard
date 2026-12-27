@@ -8,10 +8,58 @@ export interface PublicSupabaseConfig {
   key: string;
 }
 
+export type SupabaseConfigSource = 'runtime' | 'env';
+
+export interface EffectiveSupabaseConfig {
+  config: PublicSupabaseConfig | null;
+  source: SupabaseConfigSource | null;
+  /** True when the user explicitly disconnected cloud sync in this browser. */
+  disabled: boolean;
+}
+
+export const SUPABASE_CONFIG_STORAGE_KEY = 'velopulse_supabase_config';
+
+type StoredSupabaseConfig =
+  | { url: string; key: string }
+  | { disabled: true };
+
+let configRevision = 0;
+const configListeners = new Set<() => void>();
+let storageListenerAttached = false;
+
+const canUseStorage = () =>
+  typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+
+const emitConfigChange = () => {
+  configRevision += 1;
+  configListeners.forEach(listener => listener());
+};
+
+const attachStorageListener = () => {
+  if (storageListenerAttached || typeof window === 'undefined') return;
+  storageListenerAttached = true;
+  window.addEventListener('storage', (event) => {
+    if (event.key === SUPABASE_CONFIG_STORAGE_KEY) emitConfigChange();
+  });
+};
+
+export function subscribeSupabaseConfig(listener: () => void): () => void {
+  attachStorageListener();
+  configListeners.add(listener);
+  return () => {
+    configListeners.delete(listener);
+  };
+}
+
+export function getSupabaseConfigRevision(): number {
+  return configRevision;
+}
+
 /**
- * Sumber konfigurasi tunggal: environment variable. Nilai `NEXT_PUBLIC_*`
- * di-inline saat build, jadi fungsi ini memberi hasil yang sama di client dan
- * server.
+ * Sumber konfigurasi dari environment variable. Nilai `NEXT_PUBLIC_*` di-inline
+ * saat build, jadi fungsi ini memberi hasil yang sama di client dan server.
+ * Konfigurasi ini opsional dan hanya menjadi nilai bawaan bila pengguna belum
+ * menyimpan konfigurasi runtime di browser.
  */
 export function getAppConfig(): AppConfig {
   return {
@@ -40,18 +88,113 @@ export function isValidSupabaseProjectUrl(value: string): boolean {
   }
 }
 
+const readEnvSupabaseConfig = (): PublicSupabaseConfig | null => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
+  if (!isValidSupabaseProjectUrl(url) || !key) return null;
+  return { url, key };
+};
+
+const readStoredSupabaseConfig = (): StoredSupabaseConfig | null => {
+  if (!canUseStorage()) return null;
+  try {
+    const raw = window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.disabled === true) return { disabled: true };
+    if (typeof parsed.url === 'string' && typeof parsed.key === 'string') {
+      const url = parsed.url.trim();
+      const key = parsed.key.trim();
+      if (isValidSupabaseProjectUrl(url) && key) return { url, key };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Konfigurasi efektif: konfigurasi runtime di browser mengalahkan env build.
+ * Penanda `disabled` dari tombol Disconnect juga mengalahkan env, supaya
+ * pengguna dapat mematikan sinkronisasi cloud pada build yang punya env bawaan.
+ */
+export function readEffectiveSupabaseConfig(): EffectiveSupabaseConfig {
+  const stored = readStoredSupabaseConfig();
+  if (stored && 'disabled' in stored) {
+    return { config: null, source: null, disabled: true };
+  }
+  if (stored && 'url' in stored) {
+    return {
+      config: { url: stored.url, key: stored.key },
+      source: 'runtime',
+      disabled: false,
+    };
+  }
+  const envConfig = readEnvSupabaseConfig();
+  if (envConfig) {
+    return { config: envConfig, source: 'env', disabled: false };
+  }
+  return { config: null, source: null, disabled: false };
+}
+
 /**
  * URL dan publishable key yang siap dipakai klien, atau `null` bila kosong atau
  * URL bukan URL HTTPS yang valid. Satu-satunya tempat aturan itu diperiksa.
  */
 export function readPublicSupabaseConfig(): PublicSupabaseConfig | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
-  if (!isValidSupabaseProjectUrl(url) || !key) return null;
-  return { url, key };
+  return readEffectiveSupabaseConfig().config;
 }
 
-export function isSystemConfigured(): { configured: boolean; missingFields: string[] } {
+/** Konfigurasi runtime yang tersimpan di browser ini (untuk mengisi formulir). */
+export function readRuntimeSupabaseConfig(): PublicSupabaseConfig | null {
+  const stored = readStoredSupabaseConfig();
+  return stored && 'url' in stored ? stored : null;
+}
+
+/** Menyimpan/ mengganti konfigurasi Supabase milik pengguna di browser ini. */
+export function saveRuntimeSupabaseConfig(config: PublicSupabaseConfig): PublicSupabaseConfig {
+  const normalized = {
+    url: config.url.trim(),
+    key: config.key.trim(),
+  };
+  if (!isValidSupabaseProjectUrl(normalized.url) || !normalized.key) {
+    throw new Error('Invalid Supabase configuration');
+  }
+  if (!canUseStorage()) {
+    throw new Error('Browser storage is unavailable');
+  }
+  window.localStorage.setItem(SUPABASE_CONFIG_STORAGE_KEY, JSON.stringify(normalized));
+  emitConfigChange();
+  return normalized;
+}
+
+/**
+ * Memutus cloud dari browser ini. Kredensial runtime dihapus dan env bawaan
+ * ikut dinonaktifkan lewat penanda `disabled`; data lokal tidak disentuh.
+ */
+export function disconnectRuntimeSupabaseConfig(): void {
+  if (!canUseStorage()) return;
+  window.localStorage.setItem(SUPABASE_CONFIG_STORAGE_KEY, JSON.stringify({ disabled: true }));
+  emitConfigChange();
+}
+
+export function isSystemConfigured(): {
+  configured: boolean;
+  missingFields: string[];
+  source: SupabaseConfigSource | null;
+  disabled: boolean;
+} {
+  const effective = readEffectiveSupabaseConfig();
+  if (effective.config) {
+    return {
+      configured: true,
+      missingFields: [],
+      source: effective.source,
+      disabled: false,
+    };
+  }
+
   const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key } = getAppConfig();
   const missingFields: string[] = [];
 
@@ -59,7 +202,9 @@ export function isSystemConfigured(): { configured: boolean; missingFields: stri
   if (!key) missingFields.push('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
 
   return {
-    configured: missingFields.length === 0,
-    missingFields,
+    configured: false,
+    missingFields: effective.disabled ? [] : missingFields,
+    source: null,
+    disabled: effective.disabled,
   };
 }

@@ -1,5 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getAppConfig, isSystemConfigured, readPublicSupabaseConfig } from './config-helper';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  disconnectRuntimeSupabaseConfig,
+  getAppConfig,
+  isSystemConfigured,
+  readEffectiveSupabaseConfig,
+  readPublicSupabaseConfig,
+  readRuntimeSupabaseConfig,
+  saveRuntimeSupabaseConfig,
+  SUPABASE_CONFIG_STORAGE_KEY,
+  subscribeSupabaseConfig,
+} from './config-helper';
 
 const ENV_KEYS = [
   'NEXT_PUBLIC_SUPABASE_URL',
@@ -11,6 +21,7 @@ const originalEnv = Object.fromEntries(ENV_KEYS.map(key => [key, process.env[key
 
 beforeEach(() => {
   for (const key of ENV_KEYS) delete process.env[key];
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -19,6 +30,7 @@ afterEach(() => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+  window.localStorage.clear();
 });
 
 describe('config-helper', () => {
@@ -34,7 +46,12 @@ describe('config-helper', () => {
       url: 'https://project.supabase.co',
       key: 'sb_publishable_test',
     });
-    expect(isSystemConfigured()).toEqual({ configured: true, missingFields: [] });
+    expect(isSystemConfigured()).toEqual({
+      configured: true,
+      missingFields: [],
+      source: 'env',
+      disabled: false,
+    });
   });
 
   it('does not fall back to the legacy anon key', () => {
@@ -45,6 +62,8 @@ describe('config-helper', () => {
     expect(isSystemConfigured()).toEqual({
       configured: false,
       missingFields: ['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'],
+      source: null,
+      disabled: false,
     });
   });
 
@@ -80,5 +99,83 @@ describe('config-helper', () => {
       url: 'https://project.supabase.co/',
       key: 'sb_publishable_test',
     });
+  });
+
+  it('allows local-first usage when nothing is configured', () => {
+    expect(readEffectiveSupabaseConfig()).toEqual({
+      config: null,
+      source: null,
+      disabled: false,
+    });
+    expect(readPublicSupabaseConfig()).toBeNull();
+  });
+
+  it('uses runtime configuration saved in this browser over the build env', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+
+    const saved = saveRuntimeSupabaseConfig({
+      url: ' https://runtime-project.supabase.co ',
+      key: ' sb_publishable_runtime ',
+    });
+
+    expect(saved).toEqual({
+      url: 'https://runtime-project.supabase.co',
+      key: 'sb_publishable_runtime',
+    });
+    expect(readRuntimeSupabaseConfig()).toEqual(saved);
+    expect(readPublicSupabaseConfig()).toEqual(saved);
+    expect(readEffectiveSupabaseConfig()).toEqual({
+      config: saved,
+      source: 'runtime',
+      disabled: false,
+    });
+    expect(isSystemConfigured()).toMatchObject({
+      configured: true,
+      source: 'runtime',
+      disabled: false,
+    });
+  });
+
+  it('disconnects cloud sync and overrides the build env without clearing local data', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    window.localStorage.setItem('velopulse_profile', '{"age":30}');
+
+    disconnectRuntimeSupabaseConfig();
+
+    expect(readPublicSupabaseConfig()).toBeNull();
+    expect(readRuntimeSupabaseConfig()).toBeNull();
+    expect(readEffectiveSupabaseConfig()).toEqual({
+      config: null,
+      source: null,
+      disabled: true,
+    });
+    expect(isSystemConfigured()).toEqual({
+      configured: false,
+      missingFields: [],
+      source: null,
+      disabled: true,
+    });
+    expect(window.localStorage.getItem('velopulse_profile')).toBe('{"age":30}');
+    expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBe('{"disabled":true}');
+  });
+
+  it('rejects invalid runtime configuration', () => {
+    expect(() => saveRuntimeSupabaseConfig({ url: 'http://bad', key: 'key' })).toThrow();
+    expect(() => saveRuntimeSupabaseConfig({ url: 'https://good.supabase.co', key: '  ' })).toThrow();
+    expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBeNull();
+  });
+
+  it('notifies subscribers when the runtime configuration changes', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeSupabaseConfig(listener);
+
+    saveRuntimeSupabaseConfig({ url: 'https://project.supabase.co', key: 'sb_publishable_test' });
+    disconnectRuntimeSupabaseConfig();
+    unsubscribe();
+    disconnectRuntimeSupabaseConfig();
+
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

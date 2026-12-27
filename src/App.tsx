@@ -12,6 +12,7 @@ import { HR_ZONES, getActiveHrZoneIndex } from '@/lib/constants';
 import { useAppInitialization } from './hooks/useAppInitialization';
 import { useConnectionStatus } from './hooks/useConnectionStatus';
 import { useAutoSync } from './hooks/useAutoSync';
+import { useSupabaseConfig, useSupabaseConfigRevision } from './hooks/useSupabaseConfig';
 import { AutoSyncNotice } from './components/layout/AutoSyncNotice';
 import type { TelemetrySnapshot } from './lib/cockpit-types';
 
@@ -33,6 +34,7 @@ import { FtpTestModal } from './components/dashboard/FtpTestModal';
 import { EmptyState } from './components/ui';
 import { useI18n } from './i18n';
 import { ProfileClientError, saveProfile } from './lib/profile-client';
+import { clearLocalAppData } from './lib/local-data';
 
 const DeferredPanelLoader = () => {
   const { t } = useI18n();
@@ -70,8 +72,11 @@ export default function App() {
   const hrr = useHeartRateRecovery();
   const ftpTest = useFtpTest();
   const isRecording = useWorkoutStore(state => state.isRecording);
+  const configState = useSupabaseConfig();
+  const configRevision = useSupabaseConfigRevision();
+  const cloudActive = Boolean(configState.config && authSession);
   const { status: cloudStatus } = useConnectionStatus();
-  const { autoSyncNotice, dismissAutoSyncNotice } = useAutoSync(cloudStatus);
+  const { autoSyncNotice, dismissAutoSyncNotice } = useAutoSync(cloudStatus, cloudActive);
   const elapsed = useWorkoutStore(state => state.elapsed);
   const workoutHistory = useWorkoutStore(state => state.history);
   const sessionHistory = useWorkoutStore(state => state.sessionHistory);
@@ -97,6 +102,7 @@ export default function App() {
   const liveStats = useWorkoutStore(state => state.liveStats);
   const supabaseSyncError = useWorkoutStore(state => state.supabaseSyncError);
   const clearSupabaseSyncError = useWorkoutStore(state => state.clearSupabaseSyncError);
+  const resetLocalWorkoutState = useWorkoutStore(state => state.resetLocalWorkoutState);
 
   const bleData = useBluetoothStore(state => state.data);
   const bleRawLogs = useBluetoothStore(state => state.rawLogs);
@@ -110,13 +116,13 @@ export default function App() {
   const {
     userProfile,
     setUserProfile,
+    resetLocalProfile,
     bodyHistory,
     profileStatus,
     profileError,
     orphanProfileAvailable,
     claimOrphanProfile,
     retryProfile,
-    sysConfigCheck,
   } = useAppInitialization();
 
   const [viewMode, setViewMode] = useState<'grid' | 'telemetry'>('grid');
@@ -134,10 +140,9 @@ export default function App() {
   const [hasRequestedRemoteHistory, setHasRequestedRemoteHistory] = useState(false);
   const chartAvailable = workoutHistory.length > 0;
   const cloudUnavailable = cloudStatus?.state === 'offline' || cloudStatus?.state === 'unreachable';
-  const authConfigured = Boolean(sysConfigCheck?.configured);
+  const authConfigured = Boolean(configState.config);
   const authRequired = authConfigured && !cloudUnavailable;
-  const needsSystemSetup = Boolean(sysConfigCheck && !sysConfigCheck.configured);
-  const requiresSetup = needsSystemSetup || profileStatus === 'new' || profileStatus === 'error';
+  const requiresSetup = profileStatus === 'new' || profileStatus === 'error';
   const primarySurface: PrimarySurface = viewMode === 'telemetry'
     ? 'telemetry'
     : isRecording
@@ -159,10 +164,11 @@ export default function App() {
     : '-mx-3 px-7 md:-mx-6 md:px-10 lg:-mx-8 lg:px-12';
 
   // Initialize Supabase auth (restores a persisted session, then claims
-  // pre-auth workouts and refreshes cloud history when signed in).
+  // pre-auth workouts and refreshes cloud history when signed in). Re-run when
+  // the runtime Supabase configuration is connected, changed, or disconnected.
   useEffect(() => {
     useAuthStore.getState().initialize();
-  }, []);
+  }, [configRevision]);
 
   // Sync session data with BLE data
   useEffect(() => {
@@ -276,6 +282,21 @@ export default function App() {
   };
 
   /**
+   * Menghapus data lokal (profil, riwayat latihan, riwayat tubuh) dari browser
+   * ini lalu memuat ulang profil agar data cloud tetap tersedia bila pengguna
+   * sedang masuk ke Supabase.
+   */
+  const handleDeleteLocalData = async () => {
+    await clearLocalAppData();
+    resetLocalWorkoutState();
+    resetLocalProfile();
+    if (cloudActive) {
+      void loadHistoryFromSupabase();
+    }
+    retryProfile();
+  };
+
+  /**
    * Menerapkan hasil tes FTP ke profil. Penerapan selalu eksplisit: hasil tes
    * tidak pernah menimpa angka yang sedang dipakai tanpa persetujuan pengguna.
    */
@@ -297,9 +318,9 @@ export default function App() {
   }
 
   if (requiresSetup) {
-    // Jika Supabase sudah siap tetapi profil belum dibuat, buka langsung
-    // formulir profil agar pengguna tidak melewati halaman inisialisasi.
-    if (!needsSystemSetup && profileStatus === 'new') {
+    // Tanpa profil yang bisa dipakai, buka langsung formulir profil. Di mode
+    // lokal ini adalah onboarding pertama; tidak ada gerbang Supabase.
+    if (profileStatus === 'new') {
       return (
         <SettingsModal
           profile={userProfile}
@@ -308,6 +329,8 @@ export default function App() {
           onRetryProfile={retryProfile}
           onClose={() => setShowSettings(false)}
           onSave={(profile) => setUserProfile(profile)}
+          onDeleteLocalData={handleDeleteLocalData}
+          onRequestSignIn={authConfigured ? handleSignIn : undefined}
         />
       );
     }
@@ -316,9 +339,6 @@ export default function App() {
       <>
         <SetupLanding
           onInitialize={() => setShowSettings(true)}
-          needsSystemSetup={needsSystemSetup}
-          missingFields={sysConfigCheck?.missingFields || []}
-          isProfileMissing={profileStatus === 'new'}
           connectionError={profileError}
           onRetryConnection={retryProfile}
           orphanProfileAvailable={orphanProfileAvailable}
@@ -330,11 +350,13 @@ export default function App() {
             <SettingsModal
               profile={userProfile}
               profileStatus={profileStatus}
-              initialTab={needsSystemSetup ? 'system' : 'profile'}
+              initialTab="profile"
               profileError={profileError}
               onRetryProfile={retryProfile}
               onClose={() => setShowSettings(false)}
               onSave={(profile) => setUserProfile(profile)}
+              onDeleteLocalData={handleDeleteLocalData}
+              onRequestSignIn={authConfigured ? handleSignIn : undefined}
             />
           )}
         </AnimatePresence>
@@ -411,6 +433,8 @@ export default function App() {
             onRetryProfile={retryProfile}
             onClose={() => setShowSettings(false)}
             onSave={(profile) => setUserProfile(profile)}
+            onDeleteLocalData={handleDeleteLocalData}
+            onRequestSignIn={authConfigured ? handleSignIn : undefined}
             onStartFtpTest={() => {
               // Tes berjalan di atas layar utama, jadi Settings ditutup dulu.
               setShowSettings(false);
@@ -443,6 +467,7 @@ export default function App() {
             isSaving={isSavingSession}
             saveProgress={saveSessionProgress}
             savePhase={saveSessionPhase}
+            cloudActive={cloudActive}
           />
         )}
       </AnimatePresence>
@@ -484,6 +509,7 @@ export default function App() {
                     onStopSession={handleStopRecording}
                     onReconnectHr={connectHeartRate}
                     onReconnectBike={connectBike}
+                    storageMode={cloudActive && !isSimulatedSession ? 'cloud' : 'local'}
                   />
                 ) : (
                   <PreRideCockpit

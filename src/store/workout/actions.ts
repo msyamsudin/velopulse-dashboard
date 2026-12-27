@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand';
 import { DELTA_MAX_SECONDS } from '@/lib/physics';
-import { getSupabaseClient } from '@/lib/supabase';
+import { getSupabaseClient, getSupabaseUserId } from '@/lib/supabase';
 import { parseTCXWorkoutSessions } from '@/lib/tcx-import-service';
 import { classifySupabaseError } from '@/lib/supabase-errors';
 import { buildLogTag } from '@/lib/version';
@@ -284,13 +284,15 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         set({ sessionHistory: updatedHistory });
         await persistSessionHistory(updatedHistory);
 
-        // Save to Supabase (Background). This is the slowest step (config
-        // fetch + row lookup + insert of the full history payload), so the
-        // bar holds at 40% with an animated shimmer until it settles. A demo
-        // session is local-only, so the bar skips the cloud stage instead of
-        // announcing a synchronization that never happens.
-        reportProgress(newSession.simulated ? 80 : 40, newSession.simulated ? 'finalizing' : 'sync');
-        const syncedSession = await syncSessionToSupabase(newSession);
+        // Save to Supabase (Background) only when a cloud project is configured
+        // and a rider is signed in. Local mode and demo sessions stay on this
+        // device, so the bar skips the cloud stage instead of announcing a
+        // synchronization that never happens.
+        const hasCloudSession = !newSession.simulated && Boolean(await getSupabaseUserId());
+        reportProgress(hasCloudSession ? 40 : 80, hasCloudSession ? 'sync' : 'finalizing');
+        const syncedSession = hasCloudSession
+          ? await syncSessionToSupabase(newSession)
+          : newSession;
         if (!syncedSession.synced_to_supabase && syncedSession.supabase_sync_error) {
           console.warn('[Supabase] Workout sync pending:', syncedSession.supabase_sync_error, buildLogTag());
         }
@@ -498,10 +500,12 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       }
 
       // Delete the cloud copy first (when synced) so the session does not
-      // reappear after the next remote history load.
+      // reappear after the next remote history load. Only touch Supabase when
+      // a rider is signed in; a signed-out/local browser deletes locally only.
       if (target.supabase_id) {
         const client = await getSupabaseClient();
-        if (client) {
+        const userId = client ? await getSupabaseUserId() : null;
+        if (client && userId) {
           const { data, error } = await client
             .from('workouts')
             .delete()
@@ -533,9 +537,9 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
               };
             }
           }
-        } else {
+        } else if (client) {
           console.warn(
-            '[Supabase] Client unavailable; deleting workout locally only. It may reappear after the next cloud sync.'
+            '[Supabase] No signed-in rider; deleting workout locally only.'
           );
         }
       }
@@ -704,9 +708,13 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       try {
         const client = await getSupabaseClient();
         if (!client) {
-          console.warn('[Supabase] Client not available. Skipping load (config not set).');
           return;
         }
+
+        // Cloud history belongs to the signed-in account. Local mode and a
+        // configured-but-signed-out browser skip the request entirely.
+        const userId = await getSupabaseUserId();
+        if (!userId) return;
 
         const { data, error } = await client
           .from('workouts')
@@ -738,9 +746,11 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       try {
         const client = await getSupabaseClient();
         if (!client) {
-          console.warn('[Supabase] Client not available. Skipping older history load (config not set).');
           return;
         }
+
+        const userId = await getSupabaseUserId();
+        if (!userId) return;
 
         const from = get().supabaseHistoryLoadedCount;
         const to = from + SUPABASE_HISTORY_PAGE_SIZE - 1;
@@ -770,6 +780,34 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
 
     clearSupabaseSyncError: () => {
       set({ supabaseSyncError: null });
+    },
+
+    resetLocalWorkoutState: () => {
+      set({
+        isRecording: false,
+        elapsed: 0,
+        sessionStartTime: null,
+        startDistance: 0,
+        startCalories: 0,
+        calorieAccumulator: 0,
+        hasPowerSource: false,
+        lastHistoryPointTs: null,
+        history: [],
+        sessionHistory: [],
+        hrrScore: null,
+        hrrClassification: null,
+        sessionHrvRmssd: null,
+        sessionHrvReadiness: null,
+        isSimulatedSession: false,
+        liveStats: EMPTY_LIVE_STATS,
+        liveStatsTotals: EMPTY_LIVE_TOTALS,
+        supabaseHistoryLoadedCount: 0,
+        hasMoreSupabaseHistory: false,
+        supabaseSyncError: null,
+        isSavingSession: false,
+        saveSessionProgress: 0,
+        saveSessionPhase: 'idle'
+      });
     },
 
     formatTime: (seconds: number) => {

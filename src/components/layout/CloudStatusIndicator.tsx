@@ -33,8 +33,8 @@ const pillFor = (status: CloudStatus, t: (key: string) => string): PillMeta | nu
       return {
         tone: 'neutral',
         icon: <CloudOff size={12} />,
-        label: t('Supabase not configured'),
-        title: t('Supabase not configured'),
+        label: t('Local mode'),
+        title: t('Local mode — data stays in this browser. Connect Supabase in Settings to sync.'),
       };
     case 'unreachable': {
       const kind = status.detail.kind;

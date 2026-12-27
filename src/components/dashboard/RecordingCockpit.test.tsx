@@ -4,7 +4,7 @@ import { I18nProvider } from '@/i18n';
 import { useBluetoothStore } from '@/store/useBluetoothStore';
 import { RecordingCockpit } from './RecordingCockpit';
 
-const renderCockpit = () =>
+const renderCockpit = (storageMode: 'local' | 'cloud' = 'local') =>
   render(
     <I18nProvider>
       <RecordingCockpit
@@ -26,6 +26,7 @@ const renderCockpit = () =>
         hrConnected
         bikeConnected
         onStopSession={vi.fn()}
+        storageMode={storageMode}
       />
     </I18nProvider>
   );
@@ -48,5 +49,25 @@ describe('RecordingCockpit demo badge', () => {
 
     expect(screen.getByText('Demo')).toBeInTheDocument();
     expect(screen.getByTitle('Simulated telemetry — not a real device')).toBeInTheDocument();
+  });
+});
+
+describe('RecordingCockpit storage mode badge', () => {
+  beforeEach(() => {
+    useBluetoothStore.setState({ isSimulating: false });
+  });
+
+  it('shows local mode when the ride is stored in this browser', () => {
+    renderCockpit('local');
+
+    expect(screen.getByText('Local')).toBeInTheDocument();
+    expect(screen.getByTitle('Local mode — workouts stay in this browser.')).toBeInTheDocument();
+  });
+
+  it('shows cloud mode when a Supabase session will sync the ride', () => {
+    renderCockpit('cloud');
+
+    expect(screen.getByText('Cloud')).toBeInTheDocument();
+    expect(screen.getByTitle('Cloud mode — workouts sync to your Supabase project.')).toBeInTheDocument();
   });
 });

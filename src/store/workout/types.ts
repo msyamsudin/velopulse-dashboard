@@ -206,6 +206,8 @@ export interface WorkoutActions {
   loadMoreHistoryFromSupabase: () => Promise<void>;
   formatTime: (seconds: number) => string;
   clearSupabaseSyncError: () => void;
+  /** Clears in-memory workout state after local browser data is deleted. */
+  resetLocalWorkoutState: () => void;
 }
 
 export type WorkoutState = WorkoutStateFields & WorkoutActions;

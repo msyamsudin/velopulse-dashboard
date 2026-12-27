@@ -54,6 +54,9 @@ export const mapSupabaseWorkout = (item: SupabaseWorkoutRow): WorkoutSession => 
 };
 
 export const findSupabaseDuplicate = async (session: WorkoutSession) => {
+  // Local mode or a signed-out browser has no cloud rows to compare against;
+  // skip the request instead of probing an RLS-protected table anonymously.
+  if (!(await getSupabaseUserId())) return null;
   const { rows } = await findMatchingRows(session);
   return rows[0] ? mapSupabaseWorkout(rows[0]) : null;
 };
@@ -79,14 +82,18 @@ export const syncSessionToSupabase = async (session: WorkoutSession): Promise<Wo
 
   const client = await getSupabaseClient();
   if (!client) {
-    return {
-      ...session,
-      synced_to_supabase: false,
-      supabase_sync_error: 'Supabase config unavailable'
-    };
+    // Local mode: the session stays on this device and waits quietly if the
+    // user later connects a Supabase project.
+    return session;
   }
 
   try {
+    // RLS only allows rows owned by the signed-in account. Without a session
+    // there is nothing cloud-writable yet, so keep the local copy untouched
+    // instead of producing a noisy pending-sync error.
+    const userId = await getSupabaseUserId();
+    if (!userId) return session;
+
     const payload = await buildSupabasePayload(session);
     const { rows } = await findMatchingRows(session, client);
     const existing = rows[0];
