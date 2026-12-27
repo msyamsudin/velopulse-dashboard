@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'motion/react';
 import { useBluetoothStore } from './store/useBluetoothStore';
@@ -20,6 +20,8 @@ import { useIsCloudWorkspace } from './hooks/useWorkspace';
 import { TelemetryLog } from './components/TelemetryLog';
 import { SetupLanding } from './components/SetupLanding';
 import { AuthScreen } from './components/AuthScreen';
+import { StartModeScreen } from './components/StartModeScreen';
+import { clearRunMode, readRunMode, saveRunMode, subscribeRunMode, type RunMode } from './lib/app-mode';
 
 // Layout & Dashboard Components
 import { DashboardHeader } from './components/layout/DashboardHeader';
@@ -75,7 +77,6 @@ export default function App() {
   const configState = useSupabaseConfig();
   const configRevision = useSupabaseConfigRevision();
   const isCloudWorkspace = useIsCloudWorkspace();
-  const cloudActive = Boolean(configState.config && authSession && isCloudWorkspace);
   const { status: cloudStatus } = useConnectionStatus();
   const { confirm } = useFeedback();
   const elapsed = useWorkoutStore(state => state.elapsed);
@@ -131,12 +132,15 @@ export default function App() {
   const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
-  const [skipAuth, setSkipAuth] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.sessionStorage.getItem('velopulse-skip-auth') === '1';
-  });
-  const [forceAuthFlow, setForceAuthFlow] = useState(false);
+  const storedRunMode = useSyncExternalStore<RunMode | null | undefined>(
+    subscribeRunMode,
+    readRunMode,
+    () => undefined
+  );
+  const runMode = storedRunMode ?? null;
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
+  const cloudActive = runMode === 'cloud'
+    && Boolean(configState.config && authSession && isCloudWorkspace);
   const openHistory = useCallback(() => setShowHistory(true), []);
   useAutoSync(cloudStatus, cloudActive, openHistory);
   const [wasRecording, setWasRecording] = useState(false);
@@ -144,7 +148,7 @@ export default function App() {
   const chartAvailable = workoutHistory.length > 0;
   const cloudUnavailable = cloudStatus?.state === 'offline' || cloudStatus?.state === 'unreachable';
   const authConfigured = Boolean(configState.config);
-  const authRequired = authConfigured && !cloudUnavailable;
+  const authRequired = runMode === 'cloud' && authConfigured && !cloudUnavailable;
   const requiresSetup = profileStatus === 'new' || profileStatus === 'error';
   const primarySurface: PrimarySurface = viewMode === 'telemetry'
     ? 'telemetry'
@@ -166,12 +170,12 @@ export default function App() {
     ? '-mx-2 px-6 md:-mx-4 md:px-8'
     : '-mx-3 px-7 md:-mx-6 md:px-10 lg:-mx-8 lg:px-12';
 
-  // Initialize Supabase auth (restores a persisted session, then claims
-  // pre-auth workouts and refreshes cloud history when signed in). Re-run when
-  // the runtime Supabase configuration is connected, changed, or disconnected.
+  // Inisialisasi auth Supabase (memulihkan sesi tersimpan, lalu mengklaim
+  // latihan pra-auth dan menyegarkan riwayat cloud setelah masuk). Ulangi saat
+  // konfigurasi runtime tersambung, berubah, atau diputus, dan hanya di mode Cloud.
   useEffect(() => {
-    useAuthStore.getState().initialize();
-  }, [configRevision]);
+    if (runMode === 'cloud') useAuthStore.getState().initialize();
+  }, [configRevision, runMode]);
 
   // Sync session data with BLE data
   useEffect(() => {
@@ -261,25 +265,21 @@ export default function App() {
 
   const hrZone = getHrZone(currentData.hr);
 
-  // Supabase login comes before profile setup so the user can attach cloud
-  // history and profile data to the correct account from the start.
-  const handleContinueLocal = () => {
-    try {
-      window.sessionStorage.setItem('velopulse-skip-auth', '1');
-    } catch {
-      // Session storage unavailable (private mode); the skip lasts this render.
-    }
-    setSkipAuth(true);
-    setForceAuthFlow(false);
+  const selectRunMode = (mode: RunMode) => {
+    saveRunMode(mode);
   };
+
+  const handleSelectLocal = () => {
+    selectRunMode('local');
+    if (authSession || configState.config) void signOut();
+  };
+  const handleSelectCloud = () => selectRunMode('cloud');
+  const handleBackToModeChoice = () => {
+    clearRunMode();
+  };
+  const handleContinueLocal = handleSelectLocal;
   const handleSignIn = () => {
-    try {
-      window.sessionStorage.removeItem('velopulse-skip-auth');
-    } catch {
-      // Ignore storage failures; the in-memory flag is enough.
-    }
-    setSkipAuth(false);
-    setForceAuthFlow(true);
+    selectRunMode('cloud');
     if (authSession) void signOut();
   };
 
@@ -315,7 +315,39 @@ export default function App() {
     }
   };
 
-  if (authConfigured && !authLoading && !authSession && (forceAuthFlow || (authRequired && !skipAuth))) {
+  // Saat hidrasi, snapshot server belum mengetahui pilihan di localStorage.
+  if (storedRunMode === undefined) {
+    return <div aria-hidden="true" className="min-h-screen bg-vp-bg" />;
+  }
+
+  if (runMode === null) {
+    return (
+      <StartModeScreen
+        cloudConfigured={authConfigured}
+        onSelectCloud={handleSelectCloud}
+        onSelectLocal={handleSelectLocal}
+      />
+    );
+  }
+
+  if (runMode === 'cloud' && !authConfigured) {
+    return (
+      <SettingsModal
+        profile={userProfile}
+        profileStatus={profileStatus}
+        initialTab="system"
+        systemOnly
+        profileError={profileError}
+        onRetryProfile={retryProfile}
+        onClose={handleBackToModeChoice}
+        onSave={(profile) => setUserProfile(profile)}
+        onDeleteLocalData={handleDeleteLocalData}
+        onRequestSignIn={handleSignIn}
+      />
+    );
+  }
+
+  if (runMode === 'cloud' && authConfigured && !authLoading && !authSession) {
     return <AuthScreen onContinueLocal={handleContinueLocal} />;
   }
 
@@ -384,8 +416,8 @@ export default function App() {
               showDebug={showDebug}
               setShowDebug={setShowDebug}
               setShowSettings={setShowSettings}
-              cloudStatus={cloudStatus}
-              showSignIn={authRequired && !authSession}
+              cloudStatus={runMode === 'cloud' ? cloudStatus : null}
+              showSignIn={authRequired && !authSession && !authLoading}
               onSignIn={handleSignIn}
             />
           </motion.div>

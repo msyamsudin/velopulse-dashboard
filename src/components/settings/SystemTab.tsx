@@ -34,12 +34,14 @@ import { useI18n } from '@/i18n';
 interface SystemTabProps {
   onDeleteLocalData?: () => Promise<void> | void;
   onRequestSignIn?: () => void;
+  /** Tampilkan status belum terkonfigurasi saat alur awal mode Cloud. */
+  cloudSetup?: boolean;
 }
 
 type ProbeFeedback = { tone: 'success' | 'danger'; message: string };
 type BusyAction = 'save' | 'test' | 'disconnect' | 'env' | 'delete' | null;
 
-export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps) => {
+export const SystemTab = ({ onDeleteLocalData, onRequestSignIn, cloudSetup = false }: SystemTabProps) => {
   const { t } = useI18n();
   const { toast, confirm } = useFeedback();
   const configState = useSupabaseConfig();
@@ -237,7 +239,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
                 ? 'border-vp-accent/30 bg-vp-accent/10 text-vp-accent'
                 : 'border-vp-border bg-vp-accent/[0.03] text-vp-muted'
             }`}>
-              {configured ? t('Cloud configured') : t('Local mode')}
+              {configured ? t('Cloud configured') : cloudSetup ? t('Not configured') : t('Local mode')}
             </span>
           </div>
 

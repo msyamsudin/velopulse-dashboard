@@ -23,6 +23,8 @@ interface SettingsModalProps {
   onStartFtpTest?: () => void;
   onDeleteLocalData?: () => Promise<void> | void;
   onRequestSignIn?: () => void;
+  /** Hanya tampilkan pengaturan Supabase untuk alur awal mode Cloud. */
+  systemOnly?: boolean;
 }
 
 type SaveState = { status: 'idle' | 'saving' | 'success' | 'error' };
@@ -40,6 +42,7 @@ export const SettingsModal = ({
   onStartFtpTest,
   onDeleteLocalData,
   onRequestSignIn,
+  systemOnly = false,
 }: SettingsModalProps) => {
   const { locale, setLocale, t } = useI18n();
   const { toast } = useFeedback();
@@ -90,26 +93,34 @@ export const SettingsModal = ({
         <IconButton
           onClick={onClose}
           className="absolute right-4 top-4 z-10"
-          label={t('Close settings')}
+          label={systemOnly ? t('Back') : t('Close settings')}
           icon={<X size={17} />}
         />
 
         <div className="border-b border-vp-border p-5 pr-16">
-          <div className="vp-label">{t('Settings')}</div>
+          <div className="vp-label">{systemOnly ? t('Cloud') : t('Settings')}</div>
           <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-2xl font-semibold tracking-normal text-vp-text">{t('Configuration')}</h2>
-              <p className="mt-1 text-sm text-vp-muted">{t('Profile calibration and integration settings.')}</p>
+              <h2 className="text-2xl font-semibold tracking-normal text-vp-text">
+                {systemOnly ? t('Connect Supabase') : t('Configuration')}
+              </h2>
+              <p className="mt-1 text-sm text-vp-muted">
+                {systemOnly
+                  ? t('Connect your Supabase project, then sign in to sync your workouts.')
+                  : t('Profile calibration and integration settings.')}
+              </p>
             </div>
-            <SegmentedControl
-              ariaLabel={t('Settings tab')}
-              value={activeTab}
-              options={[
-                { label: <span className="inline-flex items-center gap-2"><User size={13} /> {t('Profile')}</span>, value: 'profile' },
-                { label: <span className="inline-flex items-center gap-2"><Settings size={13} /> {t('System')}</span>, value: 'system' },
-              ]}
-              onChange={(value) => setActiveTab(value as 'profile' | 'system')}
-            />
+            {!systemOnly && (
+              <SegmentedControl
+                ariaLabel={t('Settings tab')}
+                value={activeTab}
+                options={[
+                  { label: <span className="inline-flex items-center gap-2"><User size={13} /> {t('Profile')}</span>, value: 'profile' },
+                  { label: <span className="inline-flex items-center gap-2"><Settings size={13} /> {t('System')}</span>, value: 'system' },
+                ]}
+                onChange={(value) => setActiveTab(value as 'profile' | 'system')}
+              />
+            )}
           </div>
         </div>
 
@@ -126,26 +137,34 @@ export const SettingsModal = ({
               <option value="id">{t('Indonesian')}</option>
             </select>
           </div>
-          <AnimatePresence mode="wait">
-            {activeTab === 'profile' ? (
-              <ProfileTab
-                profile={profile}
-                setProfile={setProfile}
-                onSave={handleSaveProfile}
-                saveStatus={profileSave.status}
-                canSave={profileEditable}
-                loadStatus={profileStatus}
-                loadError={profileError?.userMessage ?? null}
-                onRetryLoad={onRetryProfile}
-                onMeasureFtp={profileStatus === 'ready' ? onStartFtpTest : undefined}
-              />
-            ) : (
-              <SystemTab
-                onDeleteLocalData={onDeleteLocalData}
-                onRequestSignIn={onRequestSignIn}
-              />
-            )}
-          </AnimatePresence>
+          {systemOnly ? (
+            <SystemTab
+              cloudSetup
+              onDeleteLocalData={onDeleteLocalData}
+              onRequestSignIn={onRequestSignIn}
+            />
+          ) : (
+            <AnimatePresence mode="wait">
+              {activeTab === 'profile' ? (
+                <ProfileTab
+                  profile={profile}
+                  setProfile={setProfile}
+                  onSave={handleSaveProfile}
+                  saveStatus={profileSave.status}
+                  canSave={profileEditable}
+                  loadStatus={profileStatus}
+                  loadError={profileError?.userMessage ?? null}
+                  onRetryLoad={onRetryProfile}
+                  onMeasureFtp={profileStatus === 'ready' ? onStartFtpTest : undefined}
+                />
+              ) : (
+                <SystemTab
+                  onDeleteLocalData={onDeleteLocalData}
+                  onRequestSignIn={onRequestSignIn}
+                />
+              )}
+            </AnimatePresence>
+          )}
         </div>
       </motion.div>
     </div>

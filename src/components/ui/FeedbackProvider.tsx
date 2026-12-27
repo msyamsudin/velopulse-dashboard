@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
   type ReactNode,
 } from 'react';
@@ -63,6 +64,11 @@ type IconComponent = ComponentType<{ size?: number; className?: string }>;
 
 const DEFAULT_TOAST_DURATION_MS = 4_500;
 const MAX_VISIBLE_TOASTS = 4;
+
+// Portal hanya boleh dirender di klien agar hidrasi SSR tidak berbeda.
+const subscribeNoop = () => () => {};
+const getClientPortalSnapshot = () => true;
+const getServerPortalSnapshot = () => false;
 
 const TOAST_TONE: Record<ToastTone, {
   icon: IconComponent;
@@ -236,10 +242,16 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const confirmTone = confirmRequest?.tone ?? 'default';
   const confirmIsDanger = confirmTone === 'danger';
 
+  const canUsePortal = useSyncExternalStore(
+    subscribeNoop,
+    getClientPortalSnapshot,
+    getServerPortalSnapshot
+  );
+
   return (
     <FeedbackContext.Provider value={value}>
       {children}
-      {typeof document !== 'undefined' && createPortal(
+      {canUsePortal && createPortal(
         <>
           <div
             aria-live="polite"
