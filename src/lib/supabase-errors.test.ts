@@ -31,6 +31,15 @@ describe('classifySupabaseError', () => {
     expect(info.code).toBe('NETWORK_ERROR');
   });
 
+  it('detects an aborted or timed-out request as a network error', () => {
+    expect(classifySupabaseError(new DOMException('The operation was aborted.', 'AbortError')).code)
+      .toBe('NETWORK_ERROR');
+    expect(classifySupabaseError({ message: 'AbortError: The user aborted a request.' }).code)
+      .toBe('NETWORK_ERROR');
+    expect(classifySupabaseError(new Error('The request timed out')).code)
+      .toBe('NETWORK_ERROR');
+  });
+
   it('detects invalid API key / JWT errors', () => {
     const info = classifySupabaseError({ message: 'Invalid API key', code: '401' });
     expect(info.code).toBe('INVALID_CREDENTIALS');

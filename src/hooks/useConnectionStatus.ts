@@ -74,7 +74,8 @@ export const probeCloudStatus = async (
     const { error } = await client
       .from('workouts')
       .select('id', { head: true, count: 'exact' })
-      .limit(1);
+      .limit(1)
+      .abortSignal(controller.signal);
 
     if (error) throw error;
     return { state: 'ok' };

@@ -37,6 +37,8 @@ const NETWORK_PATTERNS = [
   /socket hang up/i,
   /connection (reset|refused|closed|terminated|lost)/i,
   /unable to connect/i,
+  /\babort(?:ed)?\b/i,
+  /timed out/i,
 ];
 
 const AUTH_PATTERNS = [
