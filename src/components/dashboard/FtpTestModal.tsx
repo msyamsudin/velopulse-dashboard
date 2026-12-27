@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Activity, Award, Bike, Timer, X, Zap } from 'lucide-react';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useI18n } from '@/i18n';
 import {
   FTP_EFFORT_SECONDS,
@@ -64,6 +65,7 @@ export const FtpTestModal = ({
   onApply,
 }: FtpTestModalProps) => {
   const { t } = useI18n();
+  const { confirm } = useFeedback();
   const [applyState, setApplyState] = useState<ApplyState>('idle');
   const [applyError, setApplyError] = useState<string | null>(null);
 
@@ -79,10 +81,12 @@ export const FtpTestModal = ({
   const isTesting = status === 'warmup' || status === 'effort';
   const progress = Math.min(100, Math.max(0, (effortElapsed / FTP_EFFORT_SECONDS) * 100));
 
-  const handleCancel = () => {
-    if (confirm(t('Cancel this FTP test? The effort will not be saved.'))) {
-      onCancel();
-    }
+  const handleCancel = async () => {
+    const accepted = await confirm({
+      message: t('Cancel this FTP test? The effort will not be saved.'),
+      tone: 'danger',
+    });
+    if (accepted) onCancel();
   };
 
   const handleApply = async () => {
@@ -246,7 +250,7 @@ export const FtpTestModal = ({
               </button>
               <button
                 type="button"
-                onClick={handleCancel}
+                onClick={() => { void handleCancel(); }}
                 className="vp-focus-ring rounded-xl border border-vp-border px-4 py-2.5 text-xs font-mono uppercase tracking-[0.14em] text-vp-muted hover:text-vp-text"
               >
                 {t('Cancel test')}
@@ -291,7 +295,7 @@ export const FtpTestModal = ({
 
             <button
               type="button"
-              onClick={handleCancel}
+              onClick={() => { void handleCancel(); }}
               className="vp-focus-ring w-full rounded-xl border border-vp-border px-4 py-2.5 text-xs font-mono uppercase tracking-[0.14em] text-vp-muted hover:text-vp-text"
             >
               {t('Cancel test')}

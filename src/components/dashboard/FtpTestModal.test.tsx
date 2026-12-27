@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
+import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
 import type { FtpResult } from '@/lib/ftp-test';
 import { FtpTestModal } from './FtpTestModal';
 
@@ -47,7 +48,9 @@ const renderModal = (overrides: Partial<Parameters<typeof FtpTestModal>[0]> = {}
   const props = { ...baseProps, ...overrides };
   render(
     <I18nProvider>
-      <FtpTestModal {...props} />
+      <FeedbackProvider>
+        <FtpTestModal {...props} />
+      </FeedbackProvider>
     </I18nProvider>
   );
   return props;

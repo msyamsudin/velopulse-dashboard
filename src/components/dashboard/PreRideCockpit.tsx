@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { InlineNotice, MetricCard, Panel, StatusPill } from '../ui';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { ResistancePlanPanel } from './ResistancePlanPanel';
 import { useI18n } from '@/i18n';
 import type { RiderProfile, TelemetrySnapshot } from '@/lib/cockpit-types';
@@ -146,6 +147,7 @@ export const PreRideCockpit = ({
   onStartFtpTest
 }: PreRideCockpitProps) => {
   const { t } = useI18n();
+  const { confirm } = useFeedback();
   const hrvReadiness = useBluetoothStore((s) => s.hrvReadiness);
   const sensorCount = Number(hrConnected) + Number(bikeConnected);
   const hasSignal = Boolean(currentData.hr || currentData.cadence || currentData.power || currentData.speed);
@@ -182,10 +184,12 @@ export const PreRideCockpit = ({
     : bikeConnected
       ? t('All core sensors are online.')
       : t('Heart rate is online. You can start without the bike.');
-  const handleDisconnect = () => {
-    if (confirm(t('Disconnect all devices? You will need to reconnect before recording live telemetry.'))) {
-      onDisconnect();
-    }
+  const handleDisconnect = async () => {
+    const accepted = await confirm({
+      message: t('Disconnect all devices? You will need to reconnect before recording live telemetry.'),
+      tone: 'default',
+    });
+    if (accepted) onDisconnect();
   };
 
   return (
@@ -276,7 +280,7 @@ export const PreRideCockpit = ({
               {sensorCount > 0 && (
                 <button
                   type="button"
-                  onClick={handleDisconnect}
+                  onClick={() => { void handleDisconnect(); }}
                   aria-label={t('Disconnect all connected devices')}
                   className="vp-button vp-button-danger vp-focus-ring"
                 >

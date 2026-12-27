@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
+import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
 import type { UserProfile } from '@/lib/profile';
 import { ProfileClientError } from '@/lib/profile-client';
 import { SettingsModal } from './SettingsModal';
@@ -32,14 +33,16 @@ const renderModal = (profileStatus: 'loading' | 'ready' | 'error' | 'new') => {
 
   render(
     <I18nProvider>
-      <SettingsModal
-        profile={profile}
-        profileStatus={profileStatus}
-        profileError={{ userMessage: 'Database unreachable' }}
-        onRetryProfile={onRetryProfile}
-        onClose={onClose}
-        onSave={onSave}
-      />
+      <FeedbackProvider>
+        <SettingsModal
+          profile={profile}
+          profileStatus={profileStatus}
+          profileError={{ userMessage: 'Database unreachable' }}
+          onRetryProfile={onRetryProfile}
+          onClose={onClose}
+          onSave={onSave}
+        />
+      </FeedbackProvider>
     </I18nProvider>
   );
 

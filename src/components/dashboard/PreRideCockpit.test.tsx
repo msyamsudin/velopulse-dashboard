@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
+import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
 import type { WorkoutSession } from '@/store/useWorkoutStore';
 import { PreRideCockpit } from './PreRideCockpit';
 
@@ -27,20 +28,22 @@ const renderCockpit = (
 
   render(
     <I18nProvider>
-      <PreRideCockpit
-        currentData={DATA}
-        userProfile={profile}
-        sessions={sessions}
-        hrConnected={connected}
-        bikeConnected={connected}
-        bleError={null}
-        connectHeartRate={vi.fn()}
-        connectBike={vi.fn()}
-        onStart={onStart}
-        onDisconnect={vi.fn()}
-        onOpenSettings={vi.fn()}
-        onStartFtpTest={onStartFtpTest}
-      />
+      <FeedbackProvider>
+        <PreRideCockpit
+          currentData={DATA}
+          userProfile={profile}
+          sessions={sessions}
+          hrConnected={connected}
+          bikeConnected={connected}
+          bleError={null}
+          connectHeartRate={vi.fn()}
+          connectBike={vi.fn()}
+          onStart={onStart}
+          onDisconnect={vi.fn()}
+          onOpenSettings={vi.fn()}
+          onStartFtpTest={onStartFtpTest}
+        />
+      </FeedbackProvider>
     </I18nProvider>
   );
 

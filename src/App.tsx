@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'motion/react';
 import { useBluetoothStore } from './store/useBluetoothStore';
@@ -13,7 +13,6 @@ import { useAppInitialization } from './hooks/useAppInitialization';
 import { useConnectionStatus } from './hooks/useConnectionStatus';
 import { useAutoSync } from './hooks/useAutoSync';
 import { useSupabaseConfig, useSupabaseConfigRevision } from './hooks/useSupabaseConfig';
-import { AutoSyncNotice } from './components/layout/AutoSyncNotice';
 import type { TelemetrySnapshot } from './lib/cockpit-types';
 import { useIsCloudWorkspace } from './hooks/useWorkspace';
 
@@ -32,7 +31,7 @@ import { useHeartRateRecovery } from './hooks/useHeartRateRecovery';
 import { useFtpTest } from './hooks/useFtpTest';
 import { HrrModal } from './components/dashboard/HrrModal';
 import { FtpTestModal } from './components/dashboard/FtpTestModal';
-import { EmptyState } from './components/ui';
+import { EmptyState, useFeedback } from './components/ui';
 import { useI18n } from './i18n';
 import { ProfileClientError, saveProfile } from './lib/profile-client';
 import { clearLocalAppData } from './lib/local-data';
@@ -78,7 +77,7 @@ export default function App() {
   const isCloudWorkspace = useIsCloudWorkspace();
   const cloudActive = Boolean(configState.config && authSession && isCloudWorkspace);
   const { status: cloudStatus } = useConnectionStatus();
-  const { autoSyncNotice, dismissAutoSyncNotice } = useAutoSync(cloudStatus, cloudActive);
+  const { confirm } = useFeedback();
   const elapsed = useWorkoutStore(state => state.elapsed);
   const workoutHistory = useWorkoutStore(state => state.history);
   const sessionHistory = useWorkoutStore(state => state.sessionHistory);
@@ -138,6 +137,8 @@ export default function App() {
   });
   const [forceAuthFlow, setForceAuthFlow] = useState(false);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
+  const openHistory = useCallback(() => setShowHistory(true), []);
+  useAutoSync(cloudStatus, cloudActive, openHistory);
   const [wasRecording, setWasRecording] = useState(false);
   const [hasRequestedRemoteHistory, setHasRequestedRemoteHistory] = useState(false);
   const chartAvailable = workoutHistory.length > 0;
@@ -229,10 +230,9 @@ export default function App() {
     });
   };
 
-  const handleStopRecording = () => {
-    if (confirm(t('Stop this workout session?'))) {
-      toggleRecording();
-    }
+  const handleStopRecording = async () => {
+    const accepted = await confirm({ message: t('Stop this workout session?'), tone: 'danger' });
+    if (accepted) toggleRecording();
   };
 
   const latestHistoryPoint = workoutHistory[workoutHistory.length - 1];
@@ -508,7 +508,7 @@ export default function App() {
                     onStartHrr={hrr.startHrrManual}
                     chartAvailable={chartAvailable}
                     onOpenChart={() => setViewMode('telemetry')}
-                    onStopSession={handleStopRecording}
+                    onStopSession={() => { void handleStopRecording(); }}
                     onReconnectHr={connectHeartRate}
                     onReconnectBike={connectBike}
                     storageMode={cloudActive && !isSimulatedSession ? 'cloud' : 'local'}
@@ -575,12 +575,6 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <AutoSyncNotice
-        notice={autoSyncNotice}
-        onDismiss={dismissAutoSyncNotice}
-        onOpenHistory={() => setShowHistory(true)}
-      />
 
       <FtpTestModal
         status={ftpTest.status}

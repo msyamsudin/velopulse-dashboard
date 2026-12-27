@@ -782,6 +782,8 @@ const id: Record<string, string> = {
   'The bike disconnected during the test, so it was cancelled. Reconnect it and start again.': 'Sepeda terputus saat tes, jadi tes dibatalkan. Hubungkan kembali lalu mulai lagi.',
   'Start test': 'Mulai tes',
   'Cancel': 'Batal',
+  'Confirm': 'Konfirmasi',
+  'Confirm action': 'Konfirmasi tindakan',
   'Spin easy. The measured effort starts after the warm-up.': 'Gowes ringan. Effort yang diukur dimulai setelah pemanasan.',
   'Current power': 'Daya saat ini',
   'Skip warm-up': 'Lewati pemanasan',

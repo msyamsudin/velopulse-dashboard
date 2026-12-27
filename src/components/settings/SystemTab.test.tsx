@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
+import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
 import { SystemTab } from './SystemTab';
 
 const mocks = vi.hoisted(() => ({
@@ -22,7 +23,9 @@ const originalEnv = Object.fromEntries(ENV_KEYS.map(key => [key, process.env[key
 const renderSystemTab = (props: Parameters<typeof SystemTab>[0] = {}) =>
   render(
     <I18nProvider>
-      <SystemTab {...props} />
+      <FeedbackProvider>
+        <SystemTab {...props} />
+      </FeedbackProvider>
     </I18nProvider>
   );
 
@@ -32,7 +35,6 @@ beforeEach(() => {
   window.localStorage.setItem('velopulse-locale', 'en');
   mocks.probeCloudStatus.mockReset();
   mocks.probeCloudStatus.mockResolvedValue({ state: 'ok' });
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -186,10 +188,14 @@ describe('SystemTab runtime Supabase configuration', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Disconnect$/i }));
 
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(/ignored in this browser only/i);
+    expect(window.localStorage.getItem('velopulse_supabase_config')).not.toBe('{"disabled":true}');
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm$/i }));
+
     await waitFor(() => {
       expect(screen.getByText('Disconnected. The app is now in local mode.')).toBeInTheDocument();
     });
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('ignored in this browser only'));
     expect(window.localStorage.getItem('velopulse_supabase_config')).toBe('{"disabled":true}');
     expect(window.localStorage.getItem('velopulse_profile')).toBe('{"age":30}');
   });
@@ -263,6 +269,10 @@ describe('SystemTab runtime Supabase configuration', () => {
     renderSystemTab({ onDeleteLocalData });
 
     fireEvent.click(screen.getByRole('button', { name: /Delete local data/i }));
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onDeleteLocalData).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm$/i }));
 
     await waitFor(() => {
       expect(onDeleteLocalData).toHaveBeenCalledTimes(1);

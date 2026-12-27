@@ -16,7 +16,7 @@ import type { DeleteSessionResult, ImportTcxResult, WorkoutSession } from '../st
 import { isSupabaseSyncPending } from '../store/workout/session-utils';
 import { getSessionOutcome, getWorkoutQuality } from '../lib/workout-analysis';
 import { downloadSummaryCSV, downloadSummaryJSON, printSummaryPDF } from '../lib/export-service';
-import { IconButton, SegmentedControl, StatusPill } from './ui';
+import { IconButton, SegmentedControl, StatusPill, useFeedback } from './ui';
 import type { SupabaseErrorInfo } from '../lib/supabase-errors';
 import type { BodyHistoryEntry } from '../lib/body-history';
 import { useI18n } from '@/i18n';
@@ -57,6 +57,7 @@ export const WorkoutHistory = ({
   onDismissSupabaseError
 }: WorkoutHistoryProps) => {
   const { t, locale } = useI18n();
+  const { toast, confirm } = useFeedback();
   const isCloudWorkspace = useIsCloudWorkspace();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'sessions' | 'charts' | 'summary' | 'records'>('sessions');
@@ -68,8 +69,6 @@ export const WorkoutHistory = ({
   const [isSupabaseRetrying, setIsSupabaseRetrying] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-  const [importNotice, setImportNotice] = useState<string | null>(null);
-  const [deleteNotice, setDeleteNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -110,19 +109,22 @@ export const WorkoutHistory = ({
 
   const handleDeleteSession = async (sessionId: string) => {
     if (!onDeleteSession) return;
-    if (!window.confirm(t('Delete this workout? This action cannot be undone.'))) return;
+    const accepted = await confirm({
+      message: t('Delete this workout? This action cannot be undone.'),
+      tone: 'danger',
+    });
+    if (!accepted) return;
 
     setIsDeleting(true);
-    setDeleteNotice(null);
     try {
       const result = await onDeleteSession(sessionId);
       if (result.success) {
-        setDeleteNotice({ tone: 'success', text: t('Workout deleted') });
+        toast({ tone: 'success', message: t('Workout deleted') });
         setSelectedSessionId(null);
       } else {
-        setDeleteNotice({
-          tone: 'error',
-          text: t('Could not delete workout: {message}', { message: result.message || 'Unknown error' })
+        toast({
+          tone: 'danger',
+          message: t('Could not delete workout: {message}', { message: result.message || 'Unknown error' }),
         });
       }
     } finally {
@@ -132,10 +134,13 @@ export const WorkoutHistory = ({
 
   const handleDeleteSelected = async () => {
     if (!onDeleteSession || selectedSessionIds.length === 0) return;
-    if (!window.confirm(t('Delete {count} selected workouts? This action cannot be undone.', { count: visibleSelectedCount }))) return;
+    const accepted = await confirm({
+      message: t('Delete {count} selected workouts? This action cannot be undone.', { count: visibleSelectedCount }),
+      tone: 'danger',
+    });
+    if (!accepted) return;
 
     setIsDeleting(true);
-    setDeleteNotice(null);
     try {
       let deleted = 0;
       let firstError: string | undefined;
@@ -149,14 +154,11 @@ export const WorkoutHistory = ({
       }
 
       if (deleted > 0 && !firstError) {
-        setDeleteNotice({
-          tone: 'success',
-          text: t('{count} workouts deleted', { count: deleted })
-        });
+        toast({ tone: 'success', message: t('{count} workouts deleted', { count: deleted }) });
       } else if (firstError) {
-        setDeleteNotice({
-          tone: 'error',
-          text: t('Could not delete workout: {message}', { message: firstError })
+        toast({
+          tone: 'danger',
+          message: t('Could not delete workout: {message}', { message: firstError }),
         });
       }
 
@@ -250,7 +252,6 @@ export const WorkoutHistory = ({
   const handleImportFiles = async (files: FileList | null) => {
     if (!files || files.length === 0 || !onImportTCX) return;
     setIsImporting(true);
-    setImportNotice(null);
 
     const totals = { imported: 0, skipped: 0, synced: 0, pending: 0 };
     const messages: string[] = [];
@@ -277,7 +278,10 @@ export const WorkoutHistory = ({
         totals.skipped > 0 ? t('{count} skipped', { count: totals.skipped }) : '',
       ].filter(Boolean).join(' / ');
 
-      setImportNotice(summary || messages[0] || t('No sessions imported'));
+      toast({
+        message: summary || messages[0] || t('No sessions imported'),
+        tone: summary ? (totals.imported > 0 ? 'success' : 'info') : 'danger',
+      });
       if (messages.length > 0 && !summary) {
         console.warn('[TCX Import]', messages.join('\n'));
       }
@@ -546,20 +550,6 @@ export const WorkoutHistory = ({
                             {t('Delete Selected')}
                           </button>
                         )}
-                      </div>
-                    )}
-                    {importNotice && (
-                      <div className="rounded border border-vp-accent/20 bg-vp-accent/5 px-3 py-2 text-[10px] font-mono uppercase tracking-widest text-vp-accent">
-                        {importNotice}
-                      </div>
-                    )}
-                    {deleteNotice && (
-                      <div className={`rounded border px-3 py-2 text-[10px] font-mono uppercase tracking-widest ${
-                        deleteNotice.tone === 'error'
-                          ? 'border-vp-danger/30 bg-vp-danger/10 text-vp-danger'
-                          : 'border-vp-accent/20 bg-vp-accent/5 text-vp-accent'
-                      }`}>
-                        {deleteNotice.text}
                       </div>
                     )}
                   </div>

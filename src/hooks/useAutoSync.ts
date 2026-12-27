@@ -1,51 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
+import { useI18n } from '@/i18n';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { isSupabaseSyncPending } from '../store/workout/session-utils';
 import type { CloudStatus } from './useConnectionStatus';
 
-export interface AutoSyncNotice {
-  kind: 'success' | 'failure';
-  count: number;
-}
-
-const SUCCESS_DISMISS_MS = 5_000;
+const SUCCESS_TOAST_DURATION_MS = 5_000;
 
 /**
  * Watches the shared cloud status and, when the connection recovers
  * (offline / unreachable / config-missing → ok), automatically retries the
- * Supabase sync for any pending sessions. Produces a notice that reports
- * whether the auto-sync succeeded or failed. Success notices dismiss
- * themselves; failures stay visible until the user dismisses or retries.
+ * Supabase sync for any pending sessions. The outcome is reported through the
+ * shared toast system: success dismisses itself, failure stays until dismissed
+ * or until the user opens History to retry.
  *
  * Triggering on the probe result (rather than the raw 'online' event) avoids
  * false attempts when the network is back but Supabase itself is still down.
  */
-export const useAutoSync = (status: CloudStatus | null, enabled = true) => {
+export const useAutoSync = (
+  status: CloudStatus | null,
+  enabled = true,
+  onOpenHistory?: () => void
+) => {
+  const { t } = useI18n();
+  const { toast } = useFeedback();
   const syncPendingSupabaseSessions = useWorkoutStore(state => state.syncPendingSupabaseSessions);
-  const [notice, setNotice] = useState<AutoSyncNotice | null>(null);
   const wasProblematic = useRef(false);
   const syncing = useRef(false);
-  const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const showNotice = useCallback((next: AutoSyncNotice) => {
-    setNotice(next);
-    if (dismissTimer.current) clearTimeout(dismissTimer.current);
-    // Only success notices auto-dismiss; failures stay until dismissed or retried.
-    if (next.kind !== 'success') return;
-    dismissTimer.current = setTimeout(() => setNotice(null), SUCCESS_DISMISS_MS);
-  }, []);
-
-  const dismiss = useCallback(() => {
-    if (dismissTimer.current) clearTimeout(dismissTimer.current);
-    setNotice(null);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (dismissTimer.current) clearTimeout(dismissTimer.current);
-    },
-    []
-  );
 
   const runAutoSync = useCallback(async () => {
     const state = useWorkoutStore.getState();
@@ -62,16 +43,34 @@ export const useAutoSync = (status: CloudStatus | null, enabled = true) => {
       const syncedCount = pendingBefore.length - stillPending.length;
 
       if (syncedCount > 0) {
-        showNotice({ kind: 'success', count: syncedCount });
+        toast({
+          message: t('Auto-synced {count} sessions to Supabase', { count: syncedCount }),
+          tone: 'success',
+          duration: SUCCESS_TOAST_DURATION_MS,
+        });
       } else if (stillPending.length > 0) {
-        showNotice({ kind: 'failure', count: stillPending.length });
+        toast({
+          message: t('Auto-sync failed, {count} sessions still pending', { count: stillPending.length }),
+          tone: 'danger',
+          duration: 0,
+          action: onOpenHistory
+            ? { label: t('Open history to retry sync'), onClick: onOpenHistory }
+            : undefined,
+        });
       }
     } catch {
-      showNotice({ kind: 'failure', count: pendingBefore.length });
+      toast({
+        message: t('Auto-sync failed, {count} sessions still pending', { count: pendingBefore.length }),
+        tone: 'danger',
+        duration: 0,
+        action: onOpenHistory
+          ? { label: t('Open history to retry sync'), onClick: onOpenHistory }
+          : undefined,
+      });
     } finally {
       syncing.current = false;
     }
-  }, [syncPendingSupabaseSessions, showNotice]);
+  }, [syncPendingSupabaseSessions, toast, t, onOpenHistory]);
 
   // Fire once the cloud becomes reachable again after a problem. Deferred out
   // of the effect body (callback-based) to satisfy react-hooks/set-state-in-effect.
@@ -95,6 +94,4 @@ export const useAutoSync = (status: CloudStatus | null, enabled = true) => {
       return () => clearTimeout(timer);
     }
   }, [enabled, status, runAutoSync]);
-
-  return { autoSyncNotice: notice, dismissAutoSyncNotice: dismiss };
 };

@@ -12,6 +12,7 @@ import {
 } from '@/lib/share-card-canvas';
 import { detectSessionAchievements } from '@/lib/milestone-records';
 import { useI18n } from '@/i18n';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { hrrLevelKey } from '@/lib/hrr';
 
 interface ShareWorkoutCardModalProps {
@@ -30,6 +31,7 @@ export const ShareWorkoutCardModal = ({
   onClose,
 }: ShareWorkoutCardModalProps) => {
   const { t, locale } = useI18n();
+  const { toast } = useFeedback();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [aspect, setAspect] = useState<ShareCardAspect>('square');
@@ -41,7 +43,6 @@ export const ShareWorkoutCardModal = ({
   const [isCopied, setIsCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Compute achievements
   const achievements = useMemo(() => {
@@ -102,8 +103,7 @@ export const ShareWorkoutCardModal = ({
         locale,
         recentWorkoutLabel,
       }, filename);
-      setNotice(t('Image downloaded successfully!'));
-      setTimeout(() => setNotice(null), 3000);
+      toast({ tone: 'success', message: t('Image downloaded successfully!') });
     } finally {
       setIsDownloading(false);
     }
@@ -149,14 +149,10 @@ export const ShareWorkoutCardModal = ({
 
         if (copied) {
           setIsCopied(true);
-          setNotice(t('Image copied to clipboard! Ready to paste in chat or social media.'));
-          setTimeout(() => {
-            setIsCopied(false);
-            setNotice(null);
-          }, 3500);
+          toast({ tone: 'success', message: t('Image copied to clipboard! Ready to paste in chat or social media.') });
+          setTimeout(() => setIsCopied(false), 3500);
         } else {
-          setNotice(t('Share not supported on this browser. Use Download instead.'));
-          setTimeout(() => setNotice(null), 3500);
+          toast({ tone: 'warning', message: t('Share not supported on this browser. Use Download instead.') });
         }
       }
     } finally {
@@ -182,14 +178,10 @@ export const ShareWorkoutCardModal = ({
 
     if (success) {
       setIsCopied(true);
-      setNotice(t('Image copied to clipboard!'));
-      setTimeout(() => {
-        setIsCopied(false);
-        setNotice(null);
-      }, 3000);
+      toast({ tone: 'success', message: t('Image copied to clipboard!') });
+      setTimeout(() => setIsCopied(false), 3000);
     } else {
-      setNotice(t('Clipboard copy not supported. Please use Download PNG.'));
-      setTimeout(() => setNotice(null), 3000);
+      toast({ tone: 'warning', message: t('Clipboard copy not supported. Please use Download PNG.') });
     }
   };
 
@@ -365,12 +357,6 @@ export const ShareWorkoutCardModal = ({
 
           {/* Action Buttons & Notice */}
           <div className="mt-6 pt-4 border-t border-vp-text/10 space-y-2.5">
-            {notice && (
-              <div className="p-2 rounded-lg bg-hw-accent/15 border border-hw-accent/30 text-hw-accent text-xs font-mono text-center animate-fade-in">
-                {notice}
-              </div>
-            )}
-
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={handleDownload}

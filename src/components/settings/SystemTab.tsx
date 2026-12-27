@@ -28,6 +28,7 @@ import { useSupabaseConfig } from '@/hooks/useSupabaseConfig';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
 import { APP_VERSION, formatBuildDate, shortSha } from '@/lib/version';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useI18n } from '@/i18n';
 
 interface SystemTabProps {
@@ -35,11 +36,12 @@ interface SystemTabProps {
   onRequestSignIn?: () => void;
 }
 
-type Feedback = { tone: 'success' | 'error' | 'info'; message: string };
+type ProbeFeedback = { tone: 'success' | 'danger'; message: string };
 type BusyAction = 'save' | 'test' | 'disconnect' | 'env' | 'delete' | null;
 
 export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps) => {
   const { t } = useI18n();
+  const { toast, confirm } = useFeedback();
   const configState = useSupabaseConfig();
   const authSession = useAuthStore(state => state.session);
   const signOut = useAuthStore(state => state.signOut);
@@ -48,8 +50,6 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
   const stored = readRuntimeSupabaseConfig();
   const [url, setUrl] = useState(stored?.url ?? '');
   const [key, setKey] = useState(stored?.key ?? '');
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [deleteNotice, setDeleteNotice] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState<BusyAction>(null);
   const [envProbeFailed, setEnvProbeFailed] = useState(false);
 
@@ -64,29 +64,29 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
   const validateInputs = (): PublicSupabaseConfig | null => {
     const candidate = { url: url.trim(), key: key.trim() };
     if (!isValidSupabaseProjectUrl(candidate.url)) {
-      setFeedback({
-        tone: 'error',
+      toast({
+        tone: 'danger',
         message: t('Enter a valid HTTPS Supabase Project URL (for example https://your-project.supabase.co, without /rest/v1).'),
       });
       return null;
     }
     if (!candidate.key) {
-      setFeedback({ tone: 'error', message: t('Enter the Supabase publishable key.') });
+      toast({ tone: 'danger', message: t('Enter the Supabase publishable key.') });
       return null;
     }
     return candidate;
   };
 
-  const describeProbe = (result: CloudStatus): Feedback => {
+  const describeProbe = (result: CloudStatus): ProbeFeedback => {
     switch (result.state) {
       case 'ok':
         return { tone: 'success', message: t('Connection OK. Your Supabase project is reachable.') };
       case 'offline':
-        return { tone: 'error', message: t('You are offline. The connection test could not run.') };
+        return { tone: 'danger', message: t('You are offline. The connection test could not run.') };
       case 'config-missing':
-        return { tone: 'error', message: t('Supabase configuration is incomplete.') };
+        return { tone: 'danger', message: t('Supabase configuration is incomplete.') };
       case 'unreachable':
-        return { tone: 'error', message: result.detail.userMessage };
+        return { tone: 'danger', message: result.detail.userMessage };
     }
   };
 
@@ -96,7 +96,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
     if (!candidate) return;
 
     setBusy('save');
-    setFeedback({ tone: 'info', message: t('Connecting to Supabase...') });
+    toast({ tone: 'info', message: t('Connecting to Supabase...') });
     try {
       if (authSession) await signOut();
       const saved = saveRuntimeSupabaseConfig(candidate);
@@ -104,10 +104,10 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
       setKey(saved.key);
       setEnvProbeFailed(false);
       const result = await probeCloudStatus(saved);
-      setFeedback(describeProbe(result));
+      toast(describeProbe(result));
     } catch (error) {
-      setFeedback({
-        tone: 'error',
+      toast({
+        tone: 'danger',
         message: error instanceof Error ? error.message : t('Could not save Supabase configuration.'),
       });
     } finally {
@@ -124,14 +124,14 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
     const testingEnv = usingActiveConfig && source === 'env';
 
     setBusy('test');
-    setFeedback({ tone: 'info', message: t('Testing connection...') });
+    toast({ tone: 'info', message: t('Testing connection...') });
     try {
       const result = await probeCloudStatus(candidate);
       if (testingEnv) setEnvProbeFailed(result.state === 'unreachable');
-      setFeedback(describeProbe(result));
+      toast(describeProbe(result));
     } catch (error) {
-      setFeedback({
-        tone: 'error',
+      toast({
+        tone: 'danger',
         message: error instanceof Error ? error.message : t('Could not test the Supabase connection.'),
       });
     } finally {
@@ -141,9 +141,11 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const handleDisconnect = async () => {
     if (busy) return;
-    if (!confirm(t('Disconnect Supabase from this browser? Local data stays on this device and cloud data is not deleted. The .env configuration is ignored in this browser only, and you can use it again later in Settings > System.'))) {
-      return;
-    }
+    const accepted = await confirm({
+      message: t('Disconnect Supabase from this browser? Local data stays on this device and cloud data is not deleted. The .env configuration is ignored in this browser only, and you can use it again later in Settings > System.'),
+      tone: 'danger',
+    });
+    if (!accepted) return;
 
     setBusy('disconnect');
     try {
@@ -153,7 +155,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
       setUrl('');
       setKey('');
       setEnvProbeFailed(false);
-      setFeedback({ tone: 'success', message: t('Disconnected. The app is now in local mode.') });
+      toast({ tone: 'success', message: t('Disconnected. The app is now in local mode.') });
     } finally {
       setBusy(null);
     }
@@ -163,12 +165,12 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
     if (busy) return;
     const envConfig = readEnvSupabaseConfig();
     if (!envConfig) {
-      setFeedback({ tone: 'error', message: t('This build has no valid .env configuration.') });
+      toast({ tone: 'danger', message: t('This build has no valid .env configuration.') });
       return;
     }
 
     setBusy('env');
-    setFeedback({ tone: 'info', message: t('Connecting to Supabase...') });
+    toast({ tone: 'info', message: t('Connecting to Supabase...') });
     try {
       if (authSession) await signOut();
       enableEnvSupabaseConfig();
@@ -176,10 +178,10 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
       setKey('');
       const result = await probeCloudStatus(envConfig);
       setEnvProbeFailed(result.state === 'unreachable');
-      setFeedback(describeProbe(result));
+      toast(describeProbe(result));
     } catch (error) {
-      setFeedback({
-        tone: 'error',
+      toast({
+        tone: 'danger',
         message: error instanceof Error ? error.message : t('Could not test the Supabase connection.'),
       });
     } finally {
@@ -189,34 +191,25 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const handleDeleteLocalData = async () => {
     if (!onDeleteLocalData || busy) return;
-    if (!confirm(t('Delete all local data from this browser? Profile, workout history, and body history stored here will be removed. Cloud data and Supabase connection settings are not affected.'))) {
-      return;
-    }
+    const accepted = await confirm({
+      message: t('Delete all local data from this browser? Profile, workout history, and body history stored here will be removed. Cloud data and Supabase connection settings are not affected.'),
+      tone: 'danger',
+    });
+    if (!accepted) return;
 
     setBusy('delete');
-    setDeleteNotice(null);
     try {
       await onDeleteLocalData();
-      setDeleteNotice({ tone: 'success', message: t('Local data deleted.') });
+      toast({ tone: 'success', message: t('Local data deleted.') });
     } catch (error) {
-      setDeleteNotice({
-        tone: 'error',
+      toast({
+        tone: 'danger',
         message: error instanceof Error ? error.message : t('Could not delete local data.'),
       });
     } finally {
       setBusy(null);
     }
   };
-
-  const feedbackClass = feedback?.tone === 'success'
-    ? 'border-vp-accent/30 bg-vp-accent/8 text-vp-accent'
-    : feedback?.tone === 'error'
-      ? 'border-vp-danger/35 bg-vp-danger/10 text-vp-danger'
-      : 'border-vp-info/30 bg-vp-info/10 text-vp-info';
-
-  const deleteNoticeClass = deleteNotice?.tone === 'success'
-    ? 'border-vp-accent/30 bg-vp-accent/8 text-vp-accent'
-    : 'border-vp-danger/35 bg-vp-danger/10 text-vp-danger';
 
   return (
     <motion.div
@@ -401,11 +394,6 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
             )}
           </div>
 
-          {feedback && (
-            <div role="status" className={`mt-3 rounded-md border px-3 py-2 text-[11px] leading-relaxed ${feedbackClass}`}>
-              {feedback.message}
-            </div>
-          )}
         </div>
 
         {/* Short schema setup guidance */}
@@ -441,11 +429,6 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
                   {t('Stop the active workout before deleting local data.')}
                 </span>
               )}
-            </div>
-          )}
-          {deleteNotice && (
-            <div role="status" className={`mt-3 rounded-md border px-3 py-2 text-[11px] leading-relaxed ${deleteNoticeClass}`}>
-              {deleteNotice.message}
             </div>
           )}
         </div>

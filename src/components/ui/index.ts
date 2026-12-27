@@ -1,4 +1,5 @@
 export { EmptyState } from './EmptyState';
+export { FeedbackProvider, useFeedback } from './FeedbackProvider';
 export { IconButton } from './IconButton';
 export { InlineNotice } from './InlineNotice';
 export { MetricCard } from './MetricCard';

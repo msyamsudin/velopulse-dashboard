@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { downloadTCX } from '../lib/export-service';
 import { calculateEdwardsTrimp } from '../lib/training-load';
 import { getSessionRpeLoad } from '../lib/rpe';
-import { Panel, StatusPill } from './ui';
+import { Panel, StatusPill, useFeedback } from './ui';
 import { useI18n } from '@/i18n';
 import { hrrLevelKey } from '@/lib/hrr';
 import type { HistoryData, SaveSessionPhase, WorkoutSession } from '@/store/useWorkoutStore';
@@ -96,6 +96,7 @@ export const SessionSummaryModal = ({
   onDiscard
 }: SessionSummaryModalProps) => {
   const { t } = useI18n();
+  const { confirm } = useFeedback();
 
   // Freeze the summary on first render: the store is cleared by
   // discardSession() right before the save completes, so the modal must keep
@@ -151,10 +152,13 @@ export const SessionSummaryModal = ({
 
     downloadTCX(tempSession);
   };
-  const handleDiscard = () => {
-    if (!isSaving && confirm(t('Discard this workout? Unsaved session data will be lost.'))) {
-      onDiscard();
-    }
+  const handleDiscard = async () => {
+    if (isSaving) return;
+    const accepted = await confirm({
+      message: t('Discard this workout? Unsaved session data will be lost.'),
+      tone: 'danger',
+    });
+    if (accepted) onDiscard();
   };
 
   const phaseLabel = isSaving ? t(SAVE_PHASE_LABEL[savePhase]) : '';
@@ -365,7 +369,7 @@ export const SessionSummaryModal = ({
             </button>
             <button
               type="button"
-              onClick={handleDiscard}
+              onClick={() => { void handleDiscard(); }}
               disabled={isSaving}
               aria-label={t('Discard unsaved workout session')}
               className="vp-button vp-button-danger vp-focus-ring min-h-12"

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
+import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
 import { SessionSummaryModal } from './SessionSummaryModal';
 
 beforeEach(() => {
@@ -27,15 +28,17 @@ const stats = {
 const renderModal = (onSave = vi.fn()) => {
   render(
     <I18nProvider>
-      <SessionSummaryModal
-        stats={stats}
-        duration="30:00"
-        calories={320}
-        distance={14200}
-        maxHr={190}
-        onSave={onSave}
-        onDiscard={() => {}}
-      />
+      <FeedbackProvider>
+        <SessionSummaryModal
+          stats={stats}
+          duration="30:00"
+          calories={320}
+          distance={14200}
+          maxHr={190}
+          onSave={onSave}
+          onDiscard={() => {}}
+        />
+      </FeedbackProvider>
     </I18nProvider>
   );
   return onSave;

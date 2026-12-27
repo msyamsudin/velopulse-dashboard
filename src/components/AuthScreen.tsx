@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { motion } from 'motion/react';
-import { Activity, AlertTriangle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useI18n } from '@/i18n';
 
 interface AuthScreenProps {
@@ -13,14 +14,13 @@ interface AuthScreenProps {
 
 export const AuthScreen = ({ onContinueLocal }: AuthScreenProps) => {
   const { t } = useI18n();
+  const { toast } = useFeedback();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   const loading = useAuthStore(state => state.loading);
-  const error = useAuthStore(state => state.error);
-  const notice = useAuthStore(state => state.notice);
   const signIn = useAuthStore(state => state.signIn);
   const signUp = useAuthStore(state => state.signUp);
   const clearError = useAuthStore(state => state.clearError);
@@ -34,10 +34,14 @@ export const AuthScreen = ({ onContinueLocal }: AuthScreenProps) => {
     event.preventDefault();
     if (!email.trim() || !password || loading) return;
     clearError();
-    if (mode === 'signin') {
-      await signIn(email.trim(), password);
-    } else {
-      await signUp(email.trim(), password);
+    const succeeded = mode === 'signin'
+      ? await signIn(email.trim(), password)
+      : await signUp(email.trim(), password);
+    const state = useAuthStore.getState();
+    if (!succeeded) {
+      if (state.error) toast({ tone: 'danger', message: state.error });
+    } else if (state.notice) {
+      toast({ tone: 'success', message: t(state.notice) });
     }
   };
 
@@ -109,20 +113,6 @@ export const AuthScreen = ({ onContinueLocal }: AuthScreenProps) => {
                 </button>
               </div>
             </div>
-
-            {error && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-vp-danger/40 bg-vp-danger/10 px-3.5 py-3">
-                <AlertTriangle size={13} className="mt-0.5 shrink-0 text-vp-danger" />
-                <p className="text-[11px] leading-relaxed text-hw-text/85">{error}</p>
-              </div>
-            )}
-
-            {notice && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-hw-accent/30 bg-hw-accent/10 px-3.5 py-3">
-                <ShieldCheck size={13} className="mt-0.5 shrink-0 text-hw-accent" />
-                <p className="text-[11px] leading-relaxed text-hw-text/85">{notice}</p>
-              </div>
-            )}
 
             <button
               type="submit"
