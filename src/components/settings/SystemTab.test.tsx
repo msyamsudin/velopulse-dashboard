@@ -98,6 +98,84 @@ describe('SystemTab runtime Supabase configuration', () => {
     expect(window.localStorage.getItem('velopulse_supabase_config')).toBeNull();
   });
 
+  it('hides manual fields while using env and tests the active env when fields are empty', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    renderSystemTab();
+
+    expect(screen.queryByLabelText('Supabase Project URL')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Supabase publishable key')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save & connect/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Test connection/i }));
+
+    expect(await screen.findByText('Connection OK. Your Supabase project is reachable.')).toBeInTheDocument();
+    expect(mocks.probeCloudStatus).toHaveBeenCalledWith({
+      url: 'https://env-project.supabase.co',
+      key: 'sb_publishable_env',
+    });
+    expect(screen.queryByLabelText('Supabase Project URL')).not.toBeInTheDocument();
+  });
+
+  it('shows manual fields when the env connection test fails, then hides them again on success', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    mocks.probeCloudStatus.mockResolvedValueOnce({
+      state: 'unreachable',
+      detail: {
+        code: 'INVALID_CREDENTIALS',
+        kind: 'auth',
+        message: 'Invalid API key',
+        userMessage: 'The Supabase URL or publishable key is invalid. Check the Project URL in Settings > System.',
+        retryable: true,
+      },
+    });
+    renderSystemTab();
+
+    fireEvent.click(screen.getByRole('button', { name: /Test connection/i }));
+
+    expect(await screen.findByText(/publishable key is invalid/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Supabase Project URL')).toBeInTheDocument();
+    expect(screen.getByLabelText('Supabase publishable key')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save & connect/i })).toBeInTheDocument();
+
+    mocks.probeCloudStatus.mockResolvedValueOnce({ state: 'ok' });
+    fireEvent.click(screen.getByRole('button', { name: /Test connection/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Supabase Project URL')).not.toBeInTheDocument();
+    });
+    expect(mocks.probeCloudStatus).toHaveBeenLastCalledWith({
+      url: 'https://env-project.supabase.co',
+      key: 'sb_publishable_env',
+    });
+  });
+
+  it('shows manual fields when the env chosen after disconnect fails its connection test', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    window.localStorage.setItem('velopulse_supabase_config', JSON.stringify({ disabled: true }));
+    mocks.probeCloudStatus.mockResolvedValueOnce({
+      state: 'unreachable',
+      detail: {
+        code: 'SUPABASE_PAUSED',
+        kind: 'paused',
+        message: 'Project is paused',
+        userMessage: 'The Supabase database is paused. Resume it in the Supabase Dashboard, then retry.',
+        retryable: true,
+      },
+    });
+    renderSystemTab();
+
+    expect(screen.getByLabelText('Supabase Project URL')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Use \.env configuration/i }));
+
+    expect(await screen.findByText(/database is paused/i)).toBeInTheDocument();
+    expect(screen.getByText('Using build environment configuration')).toBeInTheDocument();
+    expect(screen.getByLabelText('Supabase Project URL')).toBeInTheDocument();
+    expect(screen.getByLabelText('Supabase publishable key')).toBeInTheDocument();
+  });
+
   it('disconnects cloud sync while keeping local data', async () => {
     window.localStorage.setItem(
       'velopulse_supabase_config',
@@ -135,6 +213,7 @@ describe('SystemTab runtime Supabase configuration', () => {
       key: 'sb_publishable_env',
     });
     expect(window.localStorage.getItem('velopulse_supabase_config')).toBeNull();
+    expect(screen.queryByLabelText('Supabase Project URL')).not.toBeInTheDocument();
   });
 
   it('offers the build env while runtime configuration is active', async () => {
@@ -147,6 +226,7 @@ describe('SystemTab runtime Supabase configuration', () => {
     renderSystemTab();
 
     expect(screen.getByText('Using configuration saved in this browser')).toBeInTheDocument();
+    expect(screen.getByLabelText('Supabase Project URL')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Use \.env configuration/i }));
 
     await waitFor(() => {
@@ -157,6 +237,7 @@ describe('SystemTab runtime Supabase configuration', () => {
       key: 'sb_publishable_env',
     });
     expect(window.localStorage.getItem('velopulse_supabase_config')).toBeNull();
+    expect(screen.queryByLabelText('Supabase Project URL')).not.toBeInTheDocument();
   });
 
   it('explains which env fields are missing when the env is incomplete', () => {

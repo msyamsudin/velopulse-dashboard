@@ -51,9 +51,11 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [deleteNotice, setDeleteNotice] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState<BusyAction>(null);
+  const [envProbeFailed, setEnvProbeFailed] = useState(false);
 
   const configured = Boolean(configState.config);
   const source = configState.source;
+  const showManualFields = source !== 'env' || envProbeFailed;
   const envStatus = getEnvSupabaseStatus();
   const envAvailable = envStatus.configured;
   const showEnvIncomplete = envStatus.hasAnyValue && !envAvailable;
@@ -100,6 +102,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
       const saved = saveRuntimeSupabaseConfig(candidate);
       setUrl(saved.url);
       setKey(saved.key);
+      setEnvProbeFailed(false);
       const result = await probeCloudStatus(saved);
       setFeedback(describeProbe(result));
     } catch (error) {
@@ -114,13 +117,17 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const handleTest = async () => {
     if (busy) return;
-    const candidate = validateInputs();
+    const fieldsEmpty = !url.trim() && !key.trim();
+    const usingActiveConfig = fieldsEmpty && Boolean(configState.config);
+    const candidate = usingActiveConfig ? configState.config : validateInputs();
     if (!candidate) return;
+    const testingEnv = usingActiveConfig && source === 'env';
 
     setBusy('test');
     setFeedback({ tone: 'info', message: t('Testing connection...') });
     try {
       const result = await probeCloudStatus(candidate);
+      if (testingEnv) setEnvProbeFailed(result.state === 'unreachable');
       setFeedback(describeProbe(result));
     } catch (error) {
       setFeedback({
@@ -145,6 +152,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
       useWorkoutStore.getState().clearSupabaseSyncError();
       setUrl('');
       setKey('');
+      setEnvProbeFailed(false);
       setFeedback({ tone: 'success', message: t('Disconnected. The app is now in local mode.') });
     } finally {
       setBusy(null);
@@ -167,6 +175,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
       setUrl('');
       setKey('');
       const result = await probeCloudStatus(envConfig);
+      setEnvProbeFailed(result.state === 'unreachable');
       setFeedback(describeProbe(result));
     } catch (error) {
       setFeedback({
@@ -309,52 +318,56 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
             </div>
           )}
 
-          <div className="mt-4 grid grid-cols-1 gap-3">
-            <div className="space-y-1.5">
-              <label htmlFor="supabase-project-url" className="vp-label text-[9px]">
-                {t('Supabase Project URL')}
-              </label>
-              <input
-                id="supabase-project-url"
-                type="text"
-                value={url}
-                onChange={event => setUrl(event.target.value)}
-                placeholder="https://your-project.supabase.co"
-                autoComplete="off"
-                spellCheck={false}
-                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-bg/60 px-3 py-2.5 font-mono text-xs text-vp-text outline-none transition-colors placeholder:text-vp-muted focus:border-vp-accent/40"
-              />
+          {showManualFields && (
+            <div className="mt-4 grid grid-cols-1 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor="supabase-project-url" className="vp-label text-[9px]">
+                  {t('Supabase Project URL')}
+                </label>
+                <input
+                  id="supabase-project-url"
+                  type="text"
+                  value={url}
+                  onChange={event => setUrl(event.target.value)}
+                  placeholder="https://your-project.supabase.co"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-bg/60 px-3 py-2.5 font-mono text-xs text-vp-text outline-none transition-colors placeholder:text-vp-muted focus:border-vp-accent/40"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="supabase-publishable-key" className="vp-label text-[9px]">
+                  {t('Supabase publishable key')}
+                </label>
+                <input
+                  id="supabase-publishable-key"
+                  type="text"
+                  value={key}
+                  onChange={event => setKey(event.target.value)}
+                  placeholder="sb_publishable_..."
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-bg/60 px-3 py-2.5 font-mono text-xs text-vp-text outline-none transition-colors placeholder:text-vp-muted focus:border-vp-accent/40"
+                />
+                <p className="text-[10px] leading-relaxed text-vp-muted">
+                  {t('Find the Project URL under Project Settings > Data API and the publishable key under API Keys. Never paste a service_role or secret key.')}
+                </p>
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor="supabase-publishable-key" className="vp-label text-[9px]">
-                {t('Supabase publishable key')}
-              </label>
-              <input
-                id="supabase-publishable-key"
-                type="text"
-                value={key}
-                onChange={event => setKey(event.target.value)}
-                placeholder="sb_publishable_..."
-                autoComplete="off"
-                spellCheck={false}
-                className="vp-focus-ring w-full rounded-lg border border-vp-border bg-vp-bg/60 px-3 py-2.5 font-mono text-xs text-vp-text outline-none transition-colors placeholder:text-vp-muted focus:border-vp-accent/40"
-              />
-              <p className="text-[10px] leading-relaxed text-vp-muted">
-                {t('Find the Project URL under Project Settings > Data API and the publishable key under API Keys. Never paste a service_role or secret key.')}
-              </p>
-            </div>
-          </div>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => { void handleSave(); }}
-              disabled={busy !== null}
-              className="vp-button vp-button-primary vp-focus-ring"
-            >
-              {busy === 'save' ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />}
-              {t('Save & connect')}
-            </button>
+            {showManualFields && (
+              <button
+                type="button"
+                onClick={() => { void handleSave(); }}
+                disabled={busy !== null}
+                className="vp-button vp-button-primary vp-focus-ring"
+              >
+                {busy === 'save' ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />}
+                {t('Save & connect')}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { void handleTest(); }}
