@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   disconnectRuntimeSupabaseConfig,
+  enableEnvSupabaseConfig,
   getAppConfig,
+  hasEnvSupabaseConfig,
   isSystemConfigured,
   readEffectiveSupabaseConfig,
   readPublicSupabaseConfig,
@@ -158,6 +160,35 @@ describe('config-helper', () => {
       disabled: true,
     });
     expect(window.localStorage.getItem('velopulse_profile')).toBe('{"age":30}');
+    expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBe('{"disabled":true}');
+  });
+
+  it('re-enables the build env after disconnecting', () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    disconnectRuntimeSupabaseConfig();
+
+    expect(hasEnvSupabaseConfig()).toBe(true);
+    expect(enableEnvSupabaseConfig()).toBe(true);
+
+    expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBeNull();
+    expect(readEffectiveSupabaseConfig()).toEqual({
+      config: { url: 'https://env-project.supabase.co', key: 'sb_publishable_env' },
+      source: 'env',
+      disabled: false,
+    });
+  });
+
+  it('does not re-enable env when no valid env is configured', () => {
+    disconnectRuntimeSupabaseConfig();
+
+    expect(hasEnvSupabaseConfig()).toBe(false);
+    expect(enableEnvSupabaseConfig()).toBe(false);
+    expect(readEffectiveSupabaseConfig()).toEqual({
+      config: null,
+      source: null,
+      disabled: true,
+    });
     expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBe('{"disabled":true}');
   });
 

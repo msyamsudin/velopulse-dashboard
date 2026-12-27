@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   disconnectRuntimeSupabaseConfig,
+  enableEnvSupabaseConfig,
+  hasEnvSupabaseConfig,
   isValidSupabaseProjectUrl,
   readRuntimeSupabaseConfig,
   saveRuntimeSupabaseConfig,
@@ -33,7 +35,7 @@ interface SystemTabProps {
 }
 
 type Feedback = { tone: 'success' | 'error' | 'info'; message: string };
-type BusyAction = 'save' | 'test' | 'disconnect' | 'delete' | null;
+type BusyAction = 'save' | 'test' | 'disconnect' | 'env' | 'delete' | null;
 
 export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps) => {
   const { t } = useI18n();
@@ -51,6 +53,7 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const configured = Boolean(configState.config);
   const source = configState.source;
+  const envAvailable = hasEnvSupabaseConfig();
   const isSignedIn = Boolean(authSession);
 
   const validateInputs = (): PublicSupabaseConfig | null => {
@@ -145,6 +148,22 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
     }
   };
 
+  const handleUseEnv = async () => {
+    if (busy) return;
+    setBusy('env');
+    try {
+      if (!enableEnvSupabaseConfig()) {
+        setFeedback({ tone: 'error', message: t('This build has no valid .env configuration.') });
+        return;
+      }
+      setUrl('');
+      setKey('');
+      setFeedback({ tone: 'success', message: t('Build environment configuration enabled.') });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const handleDeleteLocalData = async () => {
     if (!onDeleteLocalData || busy) return;
     if (!confirm(t('Delete all local data from this browser? Profile, workout history, and body history stored here will be removed. Cloud data and Supabase connection settings are not affected.'))) {
@@ -215,10 +234,17 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
                   : t('Using configuration saved in this browser')}
               </p>
             ) : configState.disabled ? (
-              <p className="flex items-center gap-2 text-vp-muted">
-                <AlertCircle size={12} />
-                {t('Disconnected in this browser')}
-              </p>
+              <>
+                <p className="flex items-center gap-2 text-vp-muted">
+                  <AlertCircle size={12} />
+                  {t('Disconnected in this browser')}
+                </p>
+                {envAvailable && (
+                  <p className="normal-case tracking-normal text-vp-muted">
+                    {t('This build has a .env configuration. You can use it again instead of entering the URL and key.')}
+                  </p>
+                )}
+              </>
             ) : (
               <p className="flex items-center gap-2 text-vp-muted">
                 <Database size={12} />
@@ -316,6 +342,17 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
               {busy === 'test' ? <Loader2 size={13} className="animate-spin" /> : <Cloud size={13} />}
               {t('Test connection')}
             </button>
+            {!configured && configState.disabled && envAvailable && (
+              <button
+                type="button"
+                onClick={() => { void handleUseEnv(); }}
+                disabled={busy !== null}
+                className="vp-button vp-focus-ring"
+              >
+                {busy === 'env' ? <Loader2 size={13} className="animate-spin" /> : <Server size={13} />}
+                {t('Use .env configuration')}
+              </button>
+            )}
             {configured && (
               <button
                 type="button"

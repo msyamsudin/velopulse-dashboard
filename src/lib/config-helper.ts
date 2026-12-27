@@ -146,6 +146,22 @@ export function readPublicSupabaseConfig(): PublicSupabaseConfig | null {
   return readEffectiveSupabaseConfig().config;
 }
 
+/** True when this build has a valid Supabase configuration from .env. */
+export function hasEnvSupabaseConfig(): boolean {
+  return Boolean(readEnvSupabaseConfig());
+}
+
+/**
+ * Memakai kembali konfigurasi env build setelah Disconnect: penanda `disabled`
+ * dan kredensial runtime dihapus. Mengembalikan `false` bila env tidak valid.
+ */
+export function enableEnvSupabaseConfig(): boolean {
+  if (!canUseStorage() || !readEnvSupabaseConfig()) return false;
+  window.localStorage.removeItem(SUPABASE_CONFIG_STORAGE_KEY);
+  emitConfigChange();
+  return true;
+}
+
 /** Konfigurasi runtime yang tersimpan di browser ini (untuk mengisi formulir). */
 export function readRuntimeSupabaseConfig(): PublicSupabaseConfig | null {
   const stored = readStoredSupabaseConfig();

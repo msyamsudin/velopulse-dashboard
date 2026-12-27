@@ -12,6 +12,13 @@ vi.mock('@/hooks/useConnectionStatus', async importOriginal => {
   return { ...actual, probeCloudStatus: mocks.probeCloudStatus };
 });
 
+const ENV_KEYS = [
+  'NEXT_PUBLIC_SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+] as const;
+
+const originalEnv = Object.fromEntries(ENV_KEYS.map(key => [key, process.env[key]]));
+
 const renderSystemTab = (props: Parameters<typeof SystemTab>[0] = {}) =>
   render(
     <I18nProvider>
@@ -20,6 +27,7 @@ const renderSystemTab = (props: Parameters<typeof SystemTab>[0] = {}) =>
   );
 
 beforeEach(() => {
+  for (const key of ENV_KEYS) delete process.env[key];
   window.localStorage.clear();
   window.localStorage.setItem('velopulse-locale', 'en');
   mocks.probeCloudStatus.mockReset();
@@ -29,6 +37,11 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  for (const key of ENV_KEYS) {
+    const value = originalEnv[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
   window.localStorage.clear();
 });
 
@@ -100,6 +113,30 @@ describe('SystemTab runtime Supabase configuration', () => {
     });
     expect(window.localStorage.getItem('velopulse_supabase_config')).toBe('{"disabled":true}');
     expect(window.localStorage.getItem('velopulse_profile')).toBe('{"age":30}');
+  });
+
+  it('lets the user use the build env again after disconnecting', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://env-project.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
+    window.localStorage.setItem('velopulse_supabase_config', JSON.stringify({ disabled: true }));
+    renderSystemTab();
+
+    expect(screen.getByText('Disconnected in this browser')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Use \.env configuration/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Cloud configured')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Using build environment configuration')).toBeInTheDocument();
+    expect(window.localStorage.getItem('velopulse_supabase_config')).toBeNull();
+  });
+
+  it('hides the env option when the build has no env configuration', () => {
+    window.localStorage.setItem('velopulse_supabase_config', JSON.stringify({ disabled: true }));
+    renderSystemTab();
+
+    expect(screen.getByText('Disconnected in this browser')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Use \.env configuration/i })).not.toBeInTheDocument();
   });
 
   it('asks for confirmation and calls the delete handler', async () => {
