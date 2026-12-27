@@ -95,12 +95,19 @@ export function isValidSupabaseProjectUrl(value: string): boolean {
   }
 }
 
-const readEnvSupabaseConfig = (): PublicSupabaseConfig | null => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
-  if (!isValidSupabaseProjectUrl(url) || !key) return null;
-  return { url, key };
+const readEnvValues = () => {
+  const { NEXT_PUBLIC_SUPABASE_URL: url = '', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key = '' } = getAppConfig();
+  const missingFields: string[] = [];
+  if (!isValidSupabaseProjectUrl(url)) missingFields.push('NEXT_PUBLIC_SUPABASE_URL');
+  if (!key) missingFields.push('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
+  return { url, key, missingFields, hasAnyValue: Boolean(url || key) };
 };
+
+/** Konfigurasi env build yang valid, atau `null` bila belum lengkap. */
+export function readEnvSupabaseConfig(): PublicSupabaseConfig | null {
+  const { url, key, missingFields } = readEnvValues();
+  return missingFields.length === 0 ? { url, key } : null;
+}
 
 const readStoredSupabaseConfig = (): StoredSupabaseConfig | null => {
   if (!canUseStorage()) return null;
@@ -155,33 +162,18 @@ export function readPublicSupabaseConfig(): PublicSupabaseConfig | null {
 
 /** Status of the build .env configuration, including missing fields. */
 export function getEnvSupabaseStatus(): EnvSupabaseStatus {
-  const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key } = getAppConfig();
-  const missingFields: string[] = [];
-
-  if (!isValidSupabaseProjectUrl(url || '')) missingFields.push('NEXT_PUBLIC_SUPABASE_URL');
-  if (!key) missingFields.push('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
-
-  return {
-    configured: missingFields.length === 0,
-    missingFields,
-    hasAnyValue: Boolean(url || key),
-  };
-}
-
-/** True when this build has a valid Supabase configuration from .env. */
-export function hasEnvSupabaseConfig(): boolean {
-  return getEnvSupabaseStatus().configured;
+  const { missingFields, hasAnyValue } = readEnvValues();
+  return { configured: missingFields.length === 0, missingFields, hasAnyValue };
 }
 
 /**
  * Memakai kembali konfigurasi env build setelah Disconnect: penanda `disabled`
- * dan kredensial runtime dihapus. Mengembalikan `false` bila env tidak valid.
+ * dan kredensial runtime dihapus.
  */
-export function enableEnvSupabaseConfig(): boolean {
-  if (!canUseStorage() || !readEnvSupabaseConfig()) return false;
+export function enableEnvSupabaseConfig(): void {
+  if (!canUseStorage()) return;
   window.localStorage.removeItem(SUPABASE_CONFIG_STORAGE_KEY);
   emitConfigChange();
-  return true;
 }
 
 /** Konfigurasi runtime yang tersimpan di browser ini (untuk mengisi formulir). */

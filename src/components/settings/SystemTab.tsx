@@ -17,9 +17,8 @@ import {
   disconnectRuntimeSupabaseConfig,
   enableEnvSupabaseConfig,
   getEnvSupabaseStatus,
-  hasEnvSupabaseConfig,
   isValidSupabaseProjectUrl,
-  readPublicSupabaseConfig,
+  readEnvSupabaseConfig,
   readRuntimeSupabaseConfig,
   saveRuntimeSupabaseConfig,
   type PublicSupabaseConfig,
@@ -154,7 +153,8 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
 
   const handleUseEnv = async () => {
     if (busy) return;
-    if (!hasEnvSupabaseConfig()) {
+    const envConfig = readEnvSupabaseConfig();
+    if (!envConfig) {
       setFeedback({ tone: 'error', message: t('This build has no valid .env configuration.') });
       return;
     }
@@ -163,17 +163,9 @@ export const SystemTab = ({ onDeleteLocalData, onRequestSignIn }: SystemTabProps
     setFeedback({ tone: 'info', message: t('Connecting to Supabase...') });
     try {
       if (authSession) await signOut();
-      if (!enableEnvSupabaseConfig()) {
-        setFeedback({ tone: 'error', message: t('This build has no valid .env configuration.') });
-        return;
-      }
+      enableEnvSupabaseConfig();
       setUrl('');
       setKey('');
-      const envConfig = readPublicSupabaseConfig();
-      if (!envConfig) {
-        setFeedback({ tone: 'error', message: t('Supabase configuration is incomplete.') });
-        return;
-      }
       const result = await probeCloudStatus(envConfig);
       setFeedback(describeProbe(result));
     } catch (error) {

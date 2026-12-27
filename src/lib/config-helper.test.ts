@@ -4,9 +4,9 @@ import {
   enableEnvSupabaseConfig,
   getAppConfig,
   getEnvSupabaseStatus,
-  hasEnvSupabaseConfig,
   isSystemConfigured,
   readEffectiveSupabaseConfig,
+  readEnvSupabaseConfig,
   readPublicSupabaseConfig,
   readRuntimeSupabaseConfig,
   saveRuntimeSupabaseConfig,
@@ -169,8 +169,7 @@ describe('config-helper', () => {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_env';
     disconnectRuntimeSupabaseConfig();
 
-    expect(hasEnvSupabaseConfig()).toBe(true);
-    expect(enableEnvSupabaseConfig()).toBe(true);
+    enableEnvSupabaseConfig();
 
     expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBeNull();
     expect(readEffectiveSupabaseConfig()).toEqual({
@@ -178,19 +177,6 @@ describe('config-helper', () => {
       source: 'env',
       disabled: false,
     });
-  });
-
-  it('does not re-enable env when no valid env is configured', () => {
-    disconnectRuntimeSupabaseConfig();
-
-    expect(hasEnvSupabaseConfig()).toBe(false);
-    expect(enableEnvSupabaseConfig()).toBe(false);
-    expect(readEffectiveSupabaseConfig()).toEqual({
-      config: null,
-      source: null,
-      disabled: true,
-    });
-    expect(window.localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)).toBe('{"disabled":true}');
   });
 
   it('reports partial or invalid env fields', () => {
@@ -201,7 +187,7 @@ describe('config-helper', () => {
       missingFields: ['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'],
       hasAnyValue: true,
     });
-    expect(hasEnvSupabaseConfig()).toBe(false);
+    expect(readEnvSupabaseConfig()).toBeNull();
     expect(getEnvSupabaseStatus().missingFields).not.toContain('NEXT_PUBLIC_SUPABASE_URL');
   });
 

@@ -201,7 +201,7 @@ describe('auth workspace lifecycle', () => {
     expect(getActiveWorkspace().kind).toBe('local');
     expect(useWorkoutStore.getState().sessionHistory.map(session => session.id)).toEqual(['local-1']);
 
-    expect(enableEnvSupabaseConfig()).toBe(true);
+    enableEnvSupabaseConfig();
     await useAuthStore.getState().initialize();
     expect(readEffectiveSupabaseConfig()).toMatchObject({ source: 'env', disabled: false });
     expect(getActiveWorkspace().kind).toBe('local');
