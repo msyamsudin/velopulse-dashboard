@@ -4,6 +4,11 @@ import { getSupabaseClient, getSupabaseUserId } from '@/lib/supabase';
 import { parseTCXWorkoutSessions } from '@/lib/tcx-import-service';
 import { classifySupabaseError } from '@/lib/supabase-errors';
 import { buildLogTag } from '@/lib/version';
+import {
+  getActiveWorkspace,
+  getWorkspaceRevision,
+  workspaceStorageKey,
+} from '@/lib/workspace';
 import type { BluetoothData } from '../useBluetoothStore';
 import { useBluetoothStore } from '../useBluetoothStore';
 import {
@@ -56,6 +61,23 @@ import type {
 export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutActions => {
   const set = api.setState;
   const get = api.getState;
+  let loadedWorkspaceIdentity: string | null = null;
+
+  /**
+   * Menjepret workspace dan revisinya sebelum operasi async. Hasil yang tiba
+   * setelah workspace berganti tidak boleh ditulis ke workspace baru.
+   */
+  const captureWorkspace = () => {
+    const workspace = getActiveWorkspace();
+    const revision = getWorkspaceRevision();
+    return {
+      workspace,
+      isCurrent: () =>
+        getWorkspaceRevision() === revision &&
+        getActiveWorkspace().kind === workspace.kind &&
+        getActiveWorkspace().id === workspace.id,
+    };
+  };
 
   return {
     toggleRecording: () => {
@@ -220,7 +242,8 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       // before the Save button re-renders disabled.
       if (get().isSavingSession) return;
 
-      const { history, elapsed, sessionHistory, sessionStartTime } = get();
+      const { workspace, isCurrent } = captureWorkspace();
+      const { history, elapsed, sessionStartTime } = get();
       if (!sessionStartTime) return;
 
       // A session without any history point carries no metrics worth saving;
@@ -241,6 +264,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         // so the click never looks like a freeze.
         reportProgress(5, 'preparing');
         await new Promise(resolve => setTimeout(resolve, 0));
+        if (!isCurrent()) return;
 
         const computed = calculateLiveStats(history, get().hrrScore, get().hrrClassification);
         const { sessionHrvRmssd, sessionHrvReadiness } = get();
@@ -280,19 +304,24 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
 
         // Persist full local data through IndexedDB; localStorage keeps only a compact fallback.
         reportProgress(20, 'local');
-        const updatedHistory = [newSession, ...sessionHistory];
+        const updatedHistory = [newSession, ...get().sessionHistory];
         set({ sessionHistory: updatedHistory });
-        await persistSessionHistory(updatedHistory);
+        await persistSessionHistory(updatedHistory, workspace);
+        if (!isCurrent()) return;
 
-        // Save to Supabase (Background) only when a cloud project is configured
-        // and a rider is signed in. Local mode and demo sessions stay on this
-        // device, so the bar skips the cloud stage instead of announcing a
-        // synchronization that never happens.
-        const hasCloudSession = !newSession.simulated && Boolean(await getSupabaseUserId());
+        // Save to Supabase (Background) only in the cloud workspace that owns
+        // the signed-in account. Local workspaces and demo sessions stay on
+        // this device, so the bar skips the cloud stage.
+        const cloudUserId = workspace.kind === 'cloud' && !newSession.simulated
+          ? await getSupabaseUserId()
+          : null;
+        if (!isCurrent()) return;
+        const hasCloudSession = workspace.kind === 'cloud' && cloudUserId === workspace.userId;
         reportProgress(hasCloudSession ? 40 : 80, hasCloudSession ? 'sync' : 'finalizing');
         const syncedSession = hasCloudSession
           ? await syncSessionToSupabase(newSession)
           : newSession;
+        if (!isCurrent()) return;
         if (!syncedSession.synced_to_supabase && syncedSession.supabase_sync_error) {
           console.warn('[Supabase] Workout sync pending:', syncedSession.supabase_sync_error, buildLogTag());
         }
@@ -302,7 +331,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           const nextHistory = state.sessionHistory.map(session =>
             session.id === syncedSession.id ? syncedSession : session
           );
-          persistSessionHistory(nextHistory);
+          persistSessionHistory(nextHistory, workspace);
           return { sessionHistory: nextHistory };
         });
 
@@ -330,6 +359,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       // disimpan, dan stats dari rentang nol akan menyesatkan.
       if (history.length < 2) return null;
 
+      const { workspace, isCurrent } = captureWorkspace();
       const firstTs = history[0]?.ts ?? Date.now();
       const lastTs = history[history.length - 1]?.ts ?? firstTs;
       const duration = Math.max(1, Math.round((lastTs - firstTs) / 1000));
@@ -357,14 +387,23 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
 
       const updatedHistory = [session, ...get().sessionHistory];
       set({ sessionHistory: updatedHistory });
-      await persistSessionHistory(updatedHistory);
+      await persistSessionHistory(updatedHistory, workspace);
+      if (!isCurrent()) return session;
 
-      const syncedSession = await syncSessionToSupabase(session);
+      const cloudUserId = workspace.kind === 'cloud' && !session.simulated
+        ? await getSupabaseUserId()
+        : null;
+      if (!isCurrent()) return session;
+      const syncedSession = workspace.kind === 'cloud' && cloudUserId === workspace.userId
+        ? await syncSessionToSupabase(session)
+        : session;
+      if (!isCurrent()) return syncedSession;
+
       set(state => {
         const nextHistory = state.sessionHistory.map(item =>
           item.id === syncedSession.id ? syncedSession : item
         );
-        persistSessionHistory(nextHistory);
+        persistSessionHistory(nextHistory, workspace);
         return { sessionHistory: nextHistory };
       });
 
@@ -372,25 +411,34 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
     },
 
     syncPendingSupabaseSessions: async () => {
+      const { workspace, isCurrent } = captureWorkspace();
+      if (workspace.kind !== 'cloud') return;
+
       const pendingSessions = get().sessionHistory.filter(isSupabaseSyncPending);
       if (pendingSessions.length === 0) return;
+
+      const cloudUserId = await getSupabaseUserId();
+      if (!isCurrent() || cloudUserId !== workspace.userId) return;
 
       let nextHistory = get().sessionHistory;
 
       for (const pendingSession of pendingSessions) {
+        if (!isCurrent()) return;
         const syncedSession = await syncSessionToSupabase(pendingSession);
+        if (!isCurrent()) return;
         nextHistory = nextHistory.map(session =>
           getSessionKey(session) === getSessionKey(syncedSession) ? syncedSession : session
         );
 
         set({ sessionHistory: nextHistory });
-        persistSessionHistory(nextHistory);
+        persistSessionHistory(nextHistory, workspace);
 
         if (!syncedSession.synced_to_supabase && syncedSession.supabase_sync_error) {
           console.warn('[Supabase] Pending workout sync failed:', syncedSession.supabase_sync_error, buildLogTag());
         }
       }
 
+      if (!isCurrent()) return;
       const firstFailure = nextHistory.find(session =>
         isSupabaseSyncPending(session) && session.supabase_sync_error_code
       );
@@ -413,6 +461,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
           key
         ));
+      const { workspace, isCurrent } = captureWorkspace();
       // Sanitize imported durations too: a TCX written from a legacy session
       // (or split across laps) can carry a Lap TotalTimeSeconds far shorter
       // than the trackpoints it contains, which would otherwise recreate the
@@ -427,8 +476,14 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       };
 
       let nextHistory = get().sessionHistory;
+      const cloudUserId = workspace.kind === 'cloud'
+        ? await getSupabaseUserId()
+        : null;
+      if (!isCurrent()) return result;
+      const canUseCloud = workspace.kind === 'cloud' && cloudUserId === workspace.userId;
 
       for (const importedSession of importedSessions) {
+        if (!isCurrent()) return result;
         const localDuplicate = nextHistory.find(session =>
           session.sessionStartTime === importedSession.sessionStartTime ||
           isPotentialDuplicateSession(session, importedSession)
@@ -443,20 +498,23 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         }
 
         let remoteDuplicate: WorkoutSession | null = null;
-        try {
-          remoteDuplicate = await findSupabaseDuplicate(importedSession);
-        } catch (err) {
-          result.messages.push(tr('Could not check Supabase duplicate for {filename}: {message}', {
-            filename,
-            message: err instanceof Error ? err.message : String(err),
-          }));
+        if (canUseCloud) {
+          try {
+            remoteDuplicate = await findSupabaseDuplicate(importedSession);
+          } catch (err) {
+            result.messages.push(tr('Could not check Supabase duplicate for {filename}: {message}', {
+              filename,
+              message: err instanceof Error ? err.message : String(err),
+            }));
+          }
+          if (!isCurrent()) return result;
         }
 
         if (remoteDuplicate) {
           result.skipped += 1;
           nextHistory = mergeSessionHistories(nextHistory, [remoteDuplicate]);
           set({ sessionHistory: nextHistory });
-          persistSessionHistory(nextHistory);
+          persistSessionHistory(nextHistory, workspace);
           result.messages.push(tr('{date} already exists in Supabase.', {
             date: new Date(importedSession.sessionStartTime).toLocaleString(),
           }));
@@ -465,23 +523,26 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
 
         nextHistory = mergeSessionHistories(nextHistory, [importedSession]);
         set({ sessionHistory: nextHistory });
-        persistSessionHistory(nextHistory);
+        persistSessionHistory(nextHistory, workspace);
         result.imported += 1;
 
-        const syncedSession = await syncSessionToSupabase(importedSession);
-        nextHistory = nextHistory.map(session =>
-          getSessionKey(session) === getSessionKey(syncedSession) ? syncedSession : session
-        );
-        set({ sessionHistory: nextHistory });
-        persistSessionHistory(nextHistory);
+        if (canUseCloud) {
+          const syncedSession = await syncSessionToSupabase(importedSession);
+          if (!isCurrent()) return result;
+          nextHistory = nextHistory.map(session =>
+            getSessionKey(session) === getSessionKey(syncedSession) ? syncedSession : session
+          );
+          set({ sessionHistory: nextHistory });
+          persistSessionHistory(nextHistory, workspace);
 
-        if (syncedSession.synced_to_supabase) {
-          result.synced += 1;
-        } else {
-          result.pending += 1;
-          result.messages.push(tr('{date} imported locally, Supabase sync pending.', {
-            date: new Date(importedSession.sessionStartTime).toLocaleString(),
-          }));
+          if (syncedSession.synced_to_supabase) {
+            result.synced += 1;
+          } else {
+            result.pending += 1;
+            result.messages.push(tr('{date} imported locally, Supabase sync pending.', {
+              date: new Date(importedSession.sessionStartTime).toLocaleString(),
+            }));
+          }
         }
       }
 
@@ -493,6 +554,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
     },
 
     deleteSession: async (sessionId) => {
+      const { workspace, isCurrent } = captureWorkspace();
       const { sessionHistory } = get();
       const target = sessionHistory.find(session => session.id === sessionId);
       if (!target) {
@@ -500,17 +562,19 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       }
 
       // Delete the cloud copy first (when synced) so the session does not
-      // reappear after the next remote history load. Only touch Supabase when
-      // a rider is signed in; a signed-out/local browser deletes locally only.
-      if (target.supabase_id) {
+      // reappear after the next remote history load. Only touch Supabase in
+      // the cloud workspace that owns the signed-in account.
+      if (target.supabase_id && workspace.kind === 'cloud') {
         const client = await getSupabaseClient();
         const userId = client ? await getSupabaseUserId() : null;
-        if (client && userId) {
+        if (!isCurrent()) return { success: false };
+        if (client && userId && userId === workspace.userId) {
           const { data, error } = await client
             .from('workouts')
             .delete()
             .eq('id', target.supabase_id);
 
+          if (!isCurrent()) return { success: false };
           if (error) {
             const info = classifySupabaseError(error);
             return { success: false, message: info.userMessage };
@@ -530,6 +594,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
               .eq('id', target.supabase_id)
               .maybeSingle();
 
+            if (!isCurrent()) return { success: false };
             if (!checkError && stillThere) {
               return {
                 success: false,
@@ -539,14 +604,16 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           }
         } else if (client) {
           console.warn(
-            '[Supabase] No signed-in rider; deleting workout locally only.'
+            '[Supabase] No signed-in rider for this workspace; deleting workout locally only.'
           );
         }
       }
 
-      const nextHistory = sessionHistory.filter(session => session.id !== sessionId);
+      if (!isCurrent()) return { success: false };
+      const latestHistory = get().sessionHistory;
+      const nextHistory = latestHistory.filter(session => session.id !== sessionId);
       set({ sessionHistory: nextHistory });
-      persistSessionHistory(nextHistory);
+      persistSessionHistory(nextHistory, workspace);
       return { success: true };
     },
 
@@ -581,7 +648,17 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
     },
 
     loadHistory: () => {
+      const { workspace, isCurrent } = captureWorkspace();
+      const workspaceIdentity = `${workspace.kind}:${workspace.id}`;
+      if (loadedWorkspaceIdentity !== workspaceIdentity) {
+        loadedWorkspaceIdentity = workspaceIdentity;
+        get().resetLocalWorkoutState();
+      }
+      const sessionHistoryKey = workspaceStorageKey(SESSION_HISTORY_STORAGE_KEY, workspace);
+      const activeSessionKey = workspaceStorageKey(ACTIVE_SESSION_STORAGE_KEY, workspace);
+
       const applySessions = (sessions: WorkoutSession[]) => {
+        if (!isCurrent()) return [];
         const normalizedSessions = sessions.map((session: WorkoutSession) => {
           const sanitized = sanitizeLegacySessionDuration(session);
           return {
@@ -596,11 +673,12 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         // a duplicate that the cloud response already reconciled.
         const mergedSessions = mergeSessionHistories(normalizedSessions, get().sessionHistory);
         set({ sessionHistory: mergedSessions });
-        persistSessionHistory(mergedSessions);
+        persistSessionHistory(mergedSessions, workspace);
         return mergedSessions;
       };
 
       const applyActiveSession = (activeSession: ActiveSessionSnapshot) => {
+        if (!isCurrent()) return;
         if (!activeSession.sessionStartTime) return;
 
         console.log('[Recovery] Restoring active session from local storage:', activeSession);
@@ -648,7 +726,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
 
       // 1. Load compact localStorage fallback immediately for first paint and legacy data.
       try {
-        const saved = localStorage.getItem(SESSION_HISTORY_STORAGE_KEY);
+        const saved = localStorage.getItem(sessionHistoryKey);
         if (saved) {
           const parsed = JSON.parse(saved);
           localSessions = Array.isArray(parsed) ? applySessions(parsed) : [];
@@ -658,7 +736,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
       }
 
       try {
-        const activeSession = localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+        const activeSession = localStorage.getItem(activeSessionKey);
         if (activeSession) {
           const parsed = JSON.parse(activeSession);
           if (parsed && parsed.sessionStartTime) {
@@ -672,30 +750,32 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
 
       // 2. Replace the compact fallback with full IndexedDB data when available.
       if (typeof window !== 'undefined') {
-        getWorkoutStorageValue<WorkoutSession[]>(SESSION_HISTORY_STORAGE_KEY)
+        getWorkoutStorageValue<WorkoutSession[]>(sessionHistoryKey)
           .then(indexedDbSessions => {
+            if (!isCurrent()) return;
             if (Array.isArray(indexedDbSessions)) {
               applySessions(indexedDbSessions);
               return;
             }
 
             if (localSessions.length > 0) {
-              persistSessionHistoryToIndexedDb(localSessions);
+              persistSessionHistoryToIndexedDb(localSessions, workspace);
             }
           })
           .catch(error => {
             console.warn('Failed to load session history from IndexedDB:', error);
           });
 
-        getWorkoutStorageValue<ActiveSessionSnapshot>(ACTIVE_SESSION_STORAGE_KEY)
+        getWorkoutStorageValue<ActiveSessionSnapshot>(activeSessionKey)
           .then(indexedDbActiveSession => {
+            if (!isCurrent()) return;
             if (indexedDbActiveSession?.sessionStartTime) {
               applyActiveSession(indexedDbActiveSession);
               return;
             }
 
             if (localActiveSession?.sessionStartTime) {
-              persistActiveSessionToIndexedDb(localActiveSession);
+              persistActiveSessionToIndexedDb(localActiveSession, workspace);
             }
           })
           .catch(error => {
@@ -705,16 +785,19 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
     },
 
     loadHistoryFromSupabase: async () => {
+      const { workspace, isCurrent } = captureWorkspace();
+      if (workspace.kind !== 'cloud') return;
       try {
         const client = await getSupabaseClient();
-        if (!client) {
+        if (!client || !isCurrent()) {
           return;
         }
 
-        // Cloud history belongs to the signed-in account. Local mode and a
-        // configured-but-signed-out browser skip the request entirely.
+        // Cloud history belongs to the signed-in account in this workspace.
+        // Local mode and a configured-but-signed-out browser skip the request
+        // entirely.
         const userId = await getSupabaseUserId();
-        if (!userId) return;
+        if (!isCurrent() || userId !== workspace.userId) return;
 
         const { data, error } = await client
           .from('workouts')
@@ -723,6 +806,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           .range(0, SUPABASE_HISTORY_PAGE_SIZE - 1);
 
         if (error) throw error;
+        if (!isCurrent()) return;
 
         if (data) {
           const mappedSessions: WorkoutSession[] = data.map(mapSupabaseWorkout);
@@ -733,9 +817,10 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
             hasMoreSupabaseHistory: data.length === SUPABASE_HISTORY_PAGE_SIZE,
             supabaseSyncError: null
           });
-          persistSessionHistory(mergedSessions);
+          persistSessionHistory(mergedSessions, workspace);
         }
       } catch (err) {
+        if (!isCurrent()) return;
         const info = classifySupabaseError(err);
         console.error('Failed to fetch from Supabase:', err instanceof Error ? err.message : typeof err === 'string' ? err : JSON.stringify(err) ?? String(err), buildLogTag());
         set({ supabaseSyncError: info });
@@ -743,14 +828,16 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
     },
 
     loadMoreHistoryFromSupabase: async () => {
+      const { workspace, isCurrent } = captureWorkspace();
+      if (workspace.kind !== 'cloud') return;
       try {
         const client = await getSupabaseClient();
-        if (!client) {
+        if (!client || !isCurrent()) {
           return;
         }
 
         const userId = await getSupabaseUserId();
-        if (!userId) return;
+        if (!isCurrent() || userId !== workspace.userId) return;
 
         const from = get().supabaseHistoryLoadedCount;
         const to = from + SUPABASE_HISTORY_PAGE_SIZE - 1;
@@ -761,6 +848,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           .range(from, to);
 
         if (error) throw error;
+        if (!isCurrent()) return;
 
         const remoteSessions = (data || []).map(mapSupabaseWorkout);
         const mergedSessions = mergeSessionHistories(get().sessionHistory, remoteSessions);
@@ -770,8 +858,9 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           hasMoreSupabaseHistory: (data?.length || 0) === SUPABASE_HISTORY_PAGE_SIZE,
           supabaseSyncError: null
         });
-        persistSessionHistory(mergedSessions);
+        persistSessionHistory(mergedSessions, workspace);
       } catch (err) {
+        if (!isCurrent()) return;
         const info = classifySupabaseError(err);
         console.error('Failed to fetch older sessions from Supabase:', err instanceof Error ? err.message : typeof err === 'string' ? err : JSON.stringify(err) ?? String(err), buildLogTag());
         set({ supabaseSyncError: info });

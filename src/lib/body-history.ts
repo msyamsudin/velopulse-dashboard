@@ -12,6 +12,7 @@
  * profile upsert. Nothing here is ever sent to the cloud.
  */
 import { todayKey } from './hrv';
+import { workspaceStorageKey } from './workspace';
 
 export interface BodyHistoryEntry {
   /** Local date key (YYYY-MM-DD); one entry per day, the latest value wins. */
@@ -146,7 +147,7 @@ export const summarizeBodyTrend = (entries: BodyHistoryEntry[] = []): BodyTrend 
 export const readBodyHistory = (): BodyHistoryEntry[] => {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(BODY_HISTORY_STORAGE_KEY);
+    const raw = window.localStorage.getItem(workspaceStorageKey(BODY_HISTORY_STORAGE_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -166,7 +167,10 @@ export const recordBodyEntry = (entry: Omit<BodyHistoryEntry, 'date'> & { date?:
   const next = appendBodyEntry(readBodyHistory(), { ...entry, date: entry.date ?? todayKey() });
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(BODY_HISTORY_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(
+        workspaceStorageKey(BODY_HISTORY_STORAGE_KEY),
+        JSON.stringify(next)
+      );
     } catch {
       // Storage full or unavailable: the in-memory list is still returned so the
       // session being viewed keeps its weight.

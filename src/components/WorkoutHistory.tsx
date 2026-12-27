@@ -20,6 +20,7 @@ import { IconButton, SegmentedControl, StatusPill } from './ui';
 import type { SupabaseErrorInfo } from '../lib/supabase-errors';
 import type { BodyHistoryEntry } from '../lib/body-history';
 import { useI18n } from '@/i18n';
+import { useIsCloudWorkspace } from '@/hooks/useWorkspace';
 
 interface WorkoutHistoryProps {
   sessions: WorkoutSession[];
@@ -56,6 +57,7 @@ export const WorkoutHistory = ({
   onDismissSupabaseError
 }: WorkoutHistoryProps) => {
   const { t, locale } = useI18n();
+  const isCloudWorkspace = useIsCloudWorkspace();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'sessions' | 'charts' | 'summary' | 'records'>('sessions');
   const [summaryPeriod, setSummaryPeriod] = useState<'yearly' | 'monthly' | 'weekly' | 'daily'>('daily');
@@ -221,8 +223,8 @@ export const WorkoutHistory = ({
   );
 
   const pendingSupabaseCount = useMemo(() =>
-    sessions.filter(isSupabaseSyncPending).length,
-    [sessions]
+    isCloudWorkspace ? sessions.filter(isSupabaseSyncPending).length : 0,
+    [sessions, isCloudWorkspace]
   );
 
   const handleRetrySupabaseSync = async () => {
@@ -329,10 +331,14 @@ export const WorkoutHistory = ({
                 </h2>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusPill label={`${sessions.length} ${t('sessions')}`} tone="neutral" />
-                  <StatusPill
-                    label={pendingSupabaseCount > 0 ? `${pendingSupabaseCount} ${t('pending sync')}` : t('Supabase synced')}
-                    tone={pendingSupabaseCount > 0 ? 'warning' : 'ready'}
-                  />
+                  {isCloudWorkspace ? (
+                    <StatusPill
+                      label={pendingSupabaseCount > 0 ? `${pendingSupabaseCount} ${t('pending sync')}` : t('Supabase synced')}
+                      tone={pendingSupabaseCount > 0 ? 'warning' : 'ready'}
+                    />
+                  ) : (
+                    <StatusPill label={t('Local')} tone="neutral" />
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 md:justify-end">

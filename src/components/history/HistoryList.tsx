@@ -4,6 +4,7 @@ import { formatDate, formatDuration } from '../../utils/formatters';
 import { getSessionOutcome, getWorkoutQuality } from '../../lib/workout-analysis';
 import { EmptyState, StatusPill } from '../ui';
 import { useI18n } from '@/i18n';
+import { useIsCloudWorkspace } from '@/hooks/useWorkspace';
 import type { WorkoutSession } from '@/store/useWorkoutStore';
 
 interface HistoryListProps {
@@ -35,6 +36,7 @@ export const HistoryList = ({
   onDeleteSession
 }: HistoryListProps) => {
   const { t, locale } = useI18n();
+  const isCloudWorkspace = useIsCloudWorkspace();
   const groupedSessions = sessions.reduce<Array<{
     key: string;
     label: string;
@@ -183,6 +185,11 @@ export const HistoryList = ({
                         <span
                           title={t('Demo session, stored on this device only')}
                           className="h-2 w-2 rounded-full bg-vp-warning"
+                        />
+                      ) : !isCloudWorkspace ? (
+                        <span
+                          title={t('Local mode — workouts stay in this browser.')}
+                          className="h-2 w-2 rounded-full bg-vp-muted"
                         />
                       ) : session.synced_to_supabase ? (
                         <span

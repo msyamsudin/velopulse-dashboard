@@ -11,6 +11,7 @@ import {
   type UserProfile,
 } from './profile';
 import { buildLogTag } from './version';
+import { getActiveWorkspace, workspaceStorageKey, type WorkspaceIdentity } from './workspace';
 
 /**
  * Profil disimpan dan dibaca langsung oleh klien, bukan lewat route API.
@@ -54,10 +55,10 @@ const toProfileClientError = (error: unknown): ProfileClientError => {
   );
 };
 
-const readLocalProfile = (): UserProfile => {
+const readLocalProfile = (workspace: WorkspaceIdentity = getActiveWorkspace()): UserProfile => {
   if (typeof window === 'undefined') return DEFAULT_PROFILE;
   try {
-    const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+    const raw = window.localStorage.getItem(workspaceStorageKey(PROFILE_STORAGE_KEY, workspace));
     if (!raw) return DEFAULT_PROFILE;
     return withResolvedMaxHr(normalizeProfile(JSON.parse(raw)));
   } catch (error) {
@@ -66,10 +67,16 @@ const readLocalProfile = (): UserProfile => {
   }
 };
 
-const writeLocalProfile = (profile: UserProfile): boolean => {
+const writeLocalProfile = (
+  profile: UserProfile,
+  workspace: WorkspaceIdentity = getActiveWorkspace()
+): boolean => {
   if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    window.localStorage.setItem(
+      workspaceStorageKey(PROFILE_STORAGE_KEY, workspace),
+      JSON.stringify(profile)
+    );
     return true;
   } catch (error) {
     console.warn('Failed to cache profile locally:', error);
@@ -83,18 +90,33 @@ const getActiveSession = async (client: SupabaseClient): Promise<Session | null>
   return data.session ?? null;
 };
 
+const getWorkspaceSession = async (
+  workspace: WorkspaceIdentity,
+  client: SupabaseClient
+): Promise<Session | null> => {
+  if (workspace.kind !== 'cloud') return null;
+  const session = await getActiveSession(client);
+  // Sesi cloud hanya boleh membaca/menulis milik akun pemilik workspace ini.
+  if (!session || session.user.id !== workspace.userId) return null;
+  return session;
+};
+
 /**
- * Memuat profil efektif: baris cloud untuk pengguna yang masuk, atau cache
- * perangkat untuk mode lokal. Saat pengguna masuk tetapi belum punya baris
- * cloud, cache perangkat yang valid dipakai tanpa menulis apa pun ke database.
+ * Memuat profil efektif: baris cloud untuk workspace akun yang masuk, atau
+ * cache perangkat untuk workspace lokal. Workspace lokal tidak pernah membuat
+ * permintaan ke Supabase. Saat pengguna masuk tetapi belum punya baris cloud,
+ * cache workspace tersebut dipakai tanpa menulis apa pun ke database.
  */
 export const loadProfile = async (): Promise<UserProfile> => {
+  const workspace = getActiveWorkspace();
+  if (workspace.kind !== 'cloud') return readLocalProfile(workspace);
+
   try {
     const client = await getSupabaseClient();
-    if (!client) return readLocalProfile();
+    if (!client) return readLocalProfile(workspace);
 
-    const session = await getActiveSession(client);
-    if (!session) return readLocalProfile();
+    const session = await getWorkspaceSession(workspace, client);
+    if (!session) return readLocalProfile(workspace);
 
     const { data: profile, error } = await client
       .from('profiles')
@@ -105,7 +127,7 @@ export const loadProfile = async (): Promise<UserProfile> => {
     if (error && error.code !== 'PGRST116') throw error;
 
     if (!profile) {
-      const localProfile = readLocalProfile();
+      const localProfile = readLocalProfile(workspace);
       const localReady = localProfile.age > 0
         && localProfile.maxHr > 0
         && profileErrorFields(validateProfile(localProfile)).length === 0;
@@ -119,11 +141,13 @@ export const loadProfile = async (): Promise<UserProfile> => {
 };
 
 /**
- * Memvalidasi, lalu menyimpan profil langsung ke Supabase bila ada sesi.
- * Cache perangkat selalu diperbarui agar profil terakhir tetap terbaca setelah
- * logout; kegagalan menulis cache tidak membatalkan penyimpanan cloud.
+ * Memvalidasi, lalu menyimpan profil langsung ke Supabase bila workspace cloud
+ * punya sesi akun yang cocok. Cache workspace selalu diperbarui agar profil
+ * terakhir tetap terbaca; kegagalan menulis cache tidak membatalkan penyimpanan
+ * cloud. Workspace lokal tidak menghubungi Supabase sama sekali.
  */
 export const saveProfile = async (input: UserProfile): Promise<UserProfile> => {
+  const workspace = getActiveWorkspace();
   const normalized = withResolvedMaxHr(normalizeProfile(input));
   const invalidFields = profileErrorFields(validateProfile(normalized));
   if (invalidFields.length > 0) {
@@ -136,12 +160,24 @@ export const saveProfile = async (input: UserProfile): Promise<UserProfile> => {
     );
   }
 
+  if (workspace.kind !== 'cloud') {
+    if (!writeLocalProfile(normalized, workspace)) {
+      throw new ProfileClientError(
+        'Failed to save profile locally',
+        'STORAGE_ERROR',
+        'Failed to save profile locally',
+        false
+      );
+    }
+    return normalized;
+  }
+
   try {
     const client = await getSupabaseClient();
     let savedToCloud = false;
 
     if (client) {
-      const session = await getActiveSession(client);
+      const session = await getWorkspaceSession(workspace, client);
       if (session) {
         const { error } = await client
           .from('profiles')
@@ -163,7 +199,7 @@ export const saveProfile = async (input: UserProfile): Promise<UserProfile> => {
       }
     }
 
-    const cachedLocally = writeLocalProfile(normalized);
+    const cachedLocally = writeLocalProfile(normalized, workspace);
     if (savedToCloud && !cachedLocally) {
       console.warn('Failed to cache profile locally after cloud save', buildLogTag());
     }
@@ -184,11 +220,14 @@ export const saveProfile = async (input: UserProfile): Promise<UserProfile> => {
 
 /** Apakah ada profil lama tanpa pemilik yang bisa ditawarkan untuk ditautkan. */
 export const isOrphanProfileAvailable = async (): Promise<boolean> => {
+  const workspace = getActiveWorkspace();
+  if (workspace.kind !== 'cloud') return false;
+
   try {
     const client = await getSupabaseClient();
     if (!client) return false;
 
-    const session = await getActiveSession(client);
+    const session = await getWorkspaceSession(workspace, client);
     if (!session) return false;
 
     const { data, error } = await client.rpc('orphan_profile_available');
@@ -204,11 +243,14 @@ export const isOrphanProfileAvailable = async (): Promise<boolean> => {
  * Mengembalikan `null` bila tidak ada yang bisa diklaim.
  */
 export const claimOrphanProfile = async (): Promise<UserProfile | null> => {
+  const workspace = getActiveWorkspace();
+  if (workspace.kind !== 'cloud') return null;
+
   try {
     const client = await getSupabaseClient();
     if (!client) return null;
 
-    const session = await getActiveSession(client);
+    const session = await getWorkspaceSession(workspace, client);
     if (!session) return null;
 
     const { data, error } = await client.rpc('claim_my_orphan_profile');
@@ -218,7 +260,7 @@ export const claimOrphanProfile = async (): Promise<UserProfile | null> => {
     if (!claimedRow) return null;
 
     const profile = withResolvedMaxHr(normalizeProfile(claimedRow));
-    writeLocalProfile(profile);
+    writeLocalProfile(profile, workspace);
     return profile;
   } catch (error) {
     throw toProfileClientError(error);

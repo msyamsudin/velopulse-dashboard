@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { claimOrphanWorkouts, getSupabaseClient } from '@/lib/supabase';
+import { activateCloudWorkspace, activateLocalWorkspace } from '@/lib/workspace';
 import { useWorkoutStore } from './useWorkoutStore';
+import { ensureWorkspaceStoreSync } from './workspaceSync';
 
 interface AuthState {
   session: Session | null;
@@ -17,6 +19,7 @@ interface AuthState {
 
 let currentClient: SupabaseClient | null = null;
 let unsubscribeAuth: (() => void) | null = null;
+let authInitRevision = 0;
 
 const runPostAuthSync = async () => {
   await claimOrphanWorkouts();
@@ -31,6 +34,20 @@ const stopAuthSubscription = () => {
   currentClient = null;
 };
 
+/**
+ * Mengikat workspace ke sesi Supabase. Sesi cloud selalu memakai workspace
+ * akun itu (terpisah dari data lokal); sesi kosong kembali ke workspace lokal
+ * tanpa menghapus data apa pun.
+ */
+const syncSessionWorkspace = (session: Session | null) => {
+  ensureWorkspaceStoreSync();
+  if (session?.user?.id) {
+    activateCloudWorkspace(session.user.id);
+  } else {
+    activateLocalWorkspace();
+  }
+};
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   loading: false,
@@ -38,10 +55,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   notice: null,
 
   initialize: async () => {
+    const initRevision = ++authInitRevision;
     set({ loading: true, error: null, notice: null });
     const client = await getSupabaseClient();
+    // A newer initialize() (e.g. after disconnecting/changing the project)
+    // superseded this call; its late result must not reactivate a cloud session.
+    if (initRevision !== authInitRevision) return;
     if (!client) {
       stopAuthSubscription();
+      syncSessionWorkspace(null);
       set({ session: null, loading: false });
       return;
     }
@@ -52,12 +74,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       stopAuthSubscription();
       currentClient = client;
       const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+        if (currentClient !== client) return;
+        syncSessionWorkspace(session);
         set({ session, loading: false, error: null });
       });
       unsubscribeAuth = () => subscription.unsubscribe();
     }
 
     const { data } = await client.auth.getSession();
+    if (initRevision !== authInitRevision) return;
+    syncSessionWorkspace(data.session);
     set({ session: data.session, loading: false });
 
     // A persisted session from a previous visit: claim pre-auth rows and
@@ -82,6 +108,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return false;
       }
 
+      syncSessionWorkspace(data.session);
       set({ session: data.session, loading: false });
       await runPostAuthSync();
       return true;
@@ -111,6 +138,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (data.session) {
         // Email confirmation is disabled: the user is signed in immediately.
+        syncSessionWorkspace(data.session);
         set({ session: data.session, loading: false });
         await runPostAuthSync();
       } else {
@@ -143,6 +171,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // Nothing else to clear.
       }
     }
+    syncSessionWorkspace(null);
     set({ session: null });
   },
 

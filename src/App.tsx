@@ -15,6 +15,7 @@ import { useAutoSync } from './hooks/useAutoSync';
 import { useSupabaseConfig, useSupabaseConfigRevision } from './hooks/useSupabaseConfig';
 import { AutoSyncNotice } from './components/layout/AutoSyncNotice';
 import type { TelemetrySnapshot } from './lib/cockpit-types';
+import { useIsCloudWorkspace } from './hooks/useWorkspace';
 
 // Components
 import { TelemetryLog } from './components/TelemetryLog';
@@ -74,7 +75,8 @@ export default function App() {
   const isRecording = useWorkoutStore(state => state.isRecording);
   const configState = useSupabaseConfig();
   const configRevision = useSupabaseConfigRevision();
-  const cloudActive = Boolean(configState.config && authSession);
+  const isCloudWorkspace = useIsCloudWorkspace();
+  const cloudActive = Boolean(configState.config && authSession && isCloudWorkspace);
   const { status: cloudStatus } = useConnectionStatus();
   const { autoSyncNotice, dismissAutoSyncNotice } = useAutoSync(cloudStatus, cloudActive);
   const elapsed = useWorkoutStore(state => state.elapsed);

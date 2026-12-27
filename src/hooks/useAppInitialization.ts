@@ -16,6 +16,8 @@ import {
   ProfileClientError,
 } from '@/lib/profile-client';
 import { useSupabaseConfigRevision } from './useSupabaseConfig';
+import { useWorkspaceRevision } from './useWorkspace';
+import { getWorkspaceRevision } from '@/lib/workspace';
 
 export interface ProfileLoadError {
   code: string;
@@ -29,18 +31,22 @@ export const useAppInitialization = () => {
   const loadHistory = useWorkoutStore(state => state.loadHistory);
   const authUserId = useAuthStore(state => state.session?.user.id ?? null);
   const configRevision = useSupabaseConfigRevision();
+  const workspaceRevision = useWorkspaceRevision();
 
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
-  const [userProfile, setUserProfileState] = useState(DEFAULT_PROFILE);
+  const [userProfileState, setUserProfileState] = useState(DEFAULT_PROFILE);
+  const [loadedProfileRevision, setLoadedProfileRevision] = useState<number | null>(null);
   const [profileError, setProfileError] = useState<ProfileLoadError | null>(null);
   // Ada baris profil lama tanpa pemilik yang bisa ditawarkan untuk ditautkan.
   const [orphanProfileAvailable, setOrphanProfileAvailable] = useState(false);
   // Dated weight / resting-HR entries, kept on this device (lib/body-history).
   const [bodyHistory, setBodyHistory] = useState<BodyHistoryEntry[]>([]);
+  const [bodyHistoryRevision, setBodyHistoryRevision] = useState<number | null>(null);
 
   useEffect(() => {
     setBodyHistory(readBodyHistory());
-  }, []);
+    setBodyHistoryRevision(workspaceRevision);
+  }, [workspaceRevision]);
 
   /**
    * Every profile save also records a dated body entry, so past sessions can be
@@ -48,23 +54,32 @@ export const useAppInitialization = () => {
    * through the cloud for this (no column exists), so it stays device-local.
    */
   const setUserProfile = useCallback((profile: UserProfile) => {
+    const revision = getWorkspaceRevision();
     setUserProfileState(profile);
     setBodyHistory(recordBodyEntry({ weight: profile.weight, restingHr: profile.restingHr }));
+    setBodyHistoryRevision(revision);
   }, []);
 
   /** Resets in-memory profile state after the user deletes local browser data. */
   const resetLocalProfile = useCallback(() => {
+    const revision = getWorkspaceRevision();
     setUserProfileState(DEFAULT_PROFILE);
+    setLoadedProfileRevision(revision);
     setBodyHistory([]);
+    setBodyHistoryRevision(revision);
     setProfileError(null);
     setOrphanProfileAvailable(false);
   }, []);
 
   const loadProfileFromCacheOrCloud = useCallback(() => {
+    const revision = getWorkspaceRevision();
+    const isCurrent = () => getWorkspaceRevision() === revision;
     setIsLoadingProfile(true);
     setProfileError(null);
+    setOrphanProfileAvailable(false);
     loadProfile()
       .then(data => {
+        if (!isCurrent()) return;
         // The setup gate only needs the values the app cannot work without:
         // age (→ maxHr). A missing FTP or weight no longer discards the stored
         // profile — those fields gate metrics (power zones, W/kg) and are
@@ -80,10 +95,18 @@ export const useAppInitialization = () => {
             // riwayat perangkat ini.
             restingHr: data.restingHr || getLatestRestingHr() || 0,
           });
+        } else {
+          // Workspace baru tanpa profil tidak boleh mewarisi profil workspace
+          // sebelumnya yang masih tersimpan di state React.
+          setUserProfileState(DEFAULT_PROFILE);
         }
+        setLoadedProfileRevision(revision);
       })
       .catch(err => {
+        if (!isCurrent()) return;
         console.error('Failed to load profile:', err);
+        setUserProfileState(DEFAULT_PROFILE);
+        setLoadedProfileRevision(revision);
         if (err instanceof ProfileClientError) {
           setProfileError({
             code: err.code,
@@ -102,20 +125,28 @@ export const useAppInitialization = () => {
         }
       })
       .finally(() => {
+        if (!isCurrent()) return;
         setIsLoadingProfile(false);
       });
   }, []);
 
   useEffect(() => {
     loadProfileFromCacheOrCloud();
-  }, [loadProfileFromCacheOrCloud, authUserId, configRevision]);
+  }, [loadProfileFromCacheOrCloud, authUserId, configRevision, workspaceRevision]);
+
+  // State milik workspace sebelumnya tidak boleh terlihat walau hanya satu
+  // render sebelum effect memuat workspace baru.
+  const isCurrentProfileWorkspace = loadedProfileRevision === workspaceRevision;
+  const userProfile = isCurrentProfileWorkspace ? userProfileState : DEFAULT_PROFILE;
+  const visibleProfileError = isCurrentProfileWorkspace ? profileError : null;
+  const visibleBodyHistory = bodyHistoryRevision === workspaceRevision ? bodyHistory : [];
 
   /**
    * Klaim profil lama hanya ditawarkan, tidak pernah dilakukan otomatis:
    * membaca profil saja tidak boleh memindahkan baris milik perangkat lain.
    */
   useEffect(() => {
-    if (!authUserId || isLoadingProfile) return undefined;
+    if (!authUserId || !isCurrentProfileWorkspace || isLoadingProfile) return undefined;
     // Hanya relevan saat akun ini belum punya profil sendiri.
     if (userProfile.age > 0) return undefined;
     let cancelled = false;
@@ -131,11 +162,13 @@ export const useAppInitialization = () => {
     return () => {
       cancelled = true;
     };
-  }, [authUserId, isLoadingProfile, userProfile.age]);
+  }, [authUserId, isCurrentProfileWorkspace, isLoadingProfile, userProfile.age]);
 
   const claimOrphanProfile = useCallback(async (): Promise<boolean> => {
+    const revision = getWorkspaceRevision();
     try {
       const profile = await claimOrphanProfileFromCloud();
+      if (getWorkspaceRevision() !== revision) return false;
       if (!profile) {
         setOrphanProfileAvailable(false);
         return false;
@@ -158,8 +191,8 @@ export const useAppInitialization = () => {
   // nothing about what is stored, so the form must not treat it as empty and
   // save zeros over a profile that still exists in the cloud.
   const profileStatus = ((): 'loading' | 'ready' | 'error' | 'new' => {
-    if (isLoadingProfile) return 'loading';
-    if (profileError) return 'error';
+    if (!isCurrentProfileWorkspace || isLoadingProfile) return 'loading';
+    if (visibleProfileError) return 'error';
     const isUsable = userProfile.age > 0 && userProfile.maxHr > 0;
     return isUsable ? 'ready' : 'new';
   })();
@@ -180,9 +213,9 @@ export const useAppInitialization = () => {
     userProfile,
     setUserProfile,
     resetLocalProfile,
-    bodyHistory,
+    bodyHistory: visibleBodyHistory,
     profileStatus,
-    profileError,
+    profileError: visibleProfileError,
     orphanProfileAvailable,
     claimOrphanProfile,
     retryProfile: loadProfileFromCacheOrCloud,

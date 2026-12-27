@@ -15,10 +15,16 @@ describe('clearLocalAppData', () => {
     window.localStorage.setItem('velopulse_sessions', '[]');
     window.localStorage.setItem('velopulse-hrv-baseline', '50');
     window.localStorage.setItem('velopulse-hrv-daily', '{}');
+    window.localStorage.setItem(
+      'velopulse_cloud_project-a.supabase.co__user-1__sessions',
+      '[]'
+    );
     window.sessionStorage.setItem('velopulse-skip-auth', '1');
 
     await clearLocalAppData();
 
+    expect(window.localStorage.getItem('velopulse_cloud_project-a.supabase.co__user-1__sessions'))
+      .toBeNull();
     expect(window.localStorage.getItem('velopulse_profile')).toBeNull();
     expect(window.localStorage.getItem('velopulse-body-history')).toBeNull();
     expect(window.localStorage.getItem('velopulse_active_session')).toBeNull();

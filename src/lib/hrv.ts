@@ -9,6 +9,8 @@
  * rolling baseline.
  */
 
+import { workspaceStorageKey } from './workspace';
+
 /** Parsed content of a Heart Rate Measurement notification. */
 export interface HeartRateMeasurement {
   heartRate: number;
@@ -144,7 +146,7 @@ export const HRV_READING_INTERVAL_MS = 60_000;
 const readNumber = (key: string): number | null => {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.localStorage.getItem(workspaceStorageKey(key));
     if (raw === null) return null;
     const value = Number(raw);
     return Number.isFinite(value) && value > 0 ? value : null;
@@ -158,7 +160,7 @@ export const loadHrvBaseline = (): number | null => readNumber(BASELINE_KEY);
 export const saveHrvBaseline = (baseline: number): void => {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(BASELINE_KEY, String(baseline));
+    window.localStorage.setItem(workspaceStorageKey(BASELINE_KEY), String(baseline));
   } catch {
     // storage unavailable (private mode / quota) — HRV just won't persist
   }
@@ -167,7 +169,7 @@ export const saveHrvBaseline = (baseline: number): void => {
 export const loadHrvDaily = (): HrvDaily | null => {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(DAILY_KEY);
+    const raw = window.localStorage.getItem(workspaceStorageKey(DAILY_KEY));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<HrvDaily>;
     if (!parsed || typeof parsed.date !== 'string' || !Array.isArray(parsed.readings)) {
@@ -186,7 +188,7 @@ export const loadHrvDaily = (): HrvDaily | null => {
 export const saveHrvDaily = (daily: HrvDaily): void => {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
+    window.localStorage.setItem(workspaceStorageKey(DAILY_KEY), JSON.stringify(daily));
   } catch {
     // ignore — persistence is best-effort
   }

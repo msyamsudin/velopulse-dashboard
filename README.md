@@ -79,6 +79,10 @@ ada permintaan jaringan ke Supabase.
 - Bila Supabase terhubung dan Anda masuk, data cloud tiap akun dibatasi policy
   RLS berdasarkan `auth.uid()`. Sesi yang belum tersinkron (misalnya saat
   luring) masuk antrean dan dicoba ulang otomatis saat koneksi pulih.
+- Setiap akun/proyek cloud memiliki ruang data browser sendiri yang terpisah
+  dari ruang lokal (satu ruang lokal per browser). Keluar atau memutus Supabase
+  akan kembali ke ruang lokal tanpa menghapus data lokal maupun cloud. Sesi
+  lokal tidak pernah diunggah otomatis; pindahkan lewat ekspor/impor TCX.
 - Ekspor latihan (TCX/CSV/JSON/PDF atau gabungan TCX/ZIP) tetap tersedia
   manual dari menu ekspor; tidak ada unduhan otomatis setelah menyimpan.
 - Status konfigurasi dan identitas build tampil di **Settings > System**.

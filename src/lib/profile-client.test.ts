@@ -8,6 +8,12 @@ import {
   saveProfile,
 } from './profile-client';
 import { DEFAULT_PROFILE, type UserProfile } from './profile';
+import {
+  activateCloudWorkspace,
+  activateLocalWorkspace,
+  createCloudWorkspace,
+  workspaceStorageKey,
+} from './workspace';
 
 const { getSupabaseClient } = vi.hoisted(() => ({ getSupabaseClient: vi.fn() }));
 vi.mock('./supabase', () => ({ getSupabaseClient }));
@@ -22,6 +28,10 @@ const validProfile: UserProfile = {
 };
 
 const session = { user: { id: 'user-1' } };
+const CLOUD_URL = 'https://project-a.supabase.co';
+const cloudWorkspace = createCloudWorkspace('user-1', CLOUD_URL);
+const cloudProfileKey = workspaceStorageKey(PROFILE_STORAGE_KEY, cloudWorkspace);
+const useCloudWorkspace = () => activateCloudWorkspace('user-1', CLOUD_URL);
 
 const signedOutClient = () => ({
   auth: {
@@ -41,27 +51,32 @@ const signedInClient = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  activateLocalWorkspace();
 });
 
 afterEach(() => {
+  activateLocalWorkspace();
   window.localStorage.clear();
 });
 
 describe('loadProfile', () => {
-  it('returns defaults when signed out and nothing is cached', async () => {
-    getSupabaseClient.mockResolvedValue(null);
+  it('returns defaults from the local workspace without contacting Supabase', async () => {
+    getSupabaseClient.mockResolvedValue(signedInClient());
 
     await expect(loadProfile()).resolves.toEqual(DEFAULT_PROFILE);
+    expect(getSupabaseClient).not.toHaveBeenCalled();
   });
 
-  it('reads the device cache when signed out', async () => {
+  it('reads the local device cache when signed out', async () => {
     window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(validProfile));
     getSupabaseClient.mockResolvedValue(signedOutClient());
 
     await expect(loadProfile()).resolves.toEqual(validProfile);
+    expect(getSupabaseClient).not.toHaveBeenCalled();
   });
 
   it('reads and normalises the cloud row for a signed-in rider', async () => {
+    useCloudWorkspace();
     const maybeSingle = vi.fn().mockResolvedValue({
       data: {
         age: 41,
@@ -92,8 +107,9 @@ describe('loadProfile', () => {
     expect(client.from).toHaveBeenCalledWith('profiles');
   });
 
-  it('falls back to a valid device profile when the cloud row is missing', async () => {
-    window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(validProfile));
+  it('falls back to a valid workspace profile when the cloud row is missing', async () => {
+    useCloudWorkspace();
+    window.localStorage.setItem(cloudProfileKey, JSON.stringify(validProfile));
     const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
     getSupabaseClient.mockResolvedValue(signedInClient({
       from: vi.fn(() => ({
@@ -107,6 +123,7 @@ describe('loadProfile', () => {
   });
 
   it('surfaces a classified Supabase error instead of hiding it', async () => {
+    useCloudWorkspace();
     const maybeSingle = vi.fn().mockResolvedValue({
       data: null,
       error: { code: '42501', message: 'permission denied' },
@@ -127,13 +144,14 @@ describe('loadProfile', () => {
 });
 
 describe('saveProfile', () => {
-  it('saves to the device cache when signed out', async () => {
-    getSupabaseClient.mockResolvedValue(signedOutClient());
+  it('saves to the local device cache without contacting Supabase', async () => {
+    getSupabaseClient.mockResolvedValue(signedInClient());
 
     const saved = await saveProfile({ ...validProfile, maxHr: 190 });
 
     expect(saved).toEqual({ ...validProfile, maxHr: 178 });
     expect(JSON.parse(window.localStorage.getItem(PROFILE_STORAGE_KEY) || '{}')).toEqual(saved);
+    expect(getSupabaseClient).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid profile before touching storage', async () => {
@@ -146,7 +164,8 @@ describe('saveProfile', () => {
     expect(window.localStorage.getItem(PROFILE_STORAGE_KEY)).toBeNull();
   });
 
-  it('upserts the cloud row and refreshes the device cache for a signed-in rider', async () => {
+  it('upserts the cloud row and refreshes the workspace cache for a signed-in rider', async () => {
+    useCloudWorkspace();
     const upsert = vi.fn().mockResolvedValue({ error: null });
     getSupabaseClient.mockResolvedValue(signedInClient({
       from: vi.fn(() => ({ upsert })),
@@ -167,10 +186,11 @@ describe('saveProfile', () => {
       { onConflict: 'user_id' }
     );
     expect(saved).toEqual({ ...validProfile, maxHr: 178 });
-    expect(JSON.parse(window.localStorage.getItem(PROFILE_STORAGE_KEY) || '{}')).toEqual(saved);
+    expect(JSON.parse(window.localStorage.getItem(cloudProfileKey) || '{}')).toEqual(saved);
   });
 
   it('keeps a measured max HR when the source is manual', async () => {
+    useCloudWorkspace();
     const upsert = vi.fn().mockResolvedValue({ error: null });
     getSupabaseClient.mockResolvedValue(signedInClient({
       from: vi.fn(() => ({ upsert })),
@@ -182,6 +202,7 @@ describe('saveProfile', () => {
   });
 
   it('keeps the cloud save successful when the local cache cannot be written', async () => {
+    useCloudWorkspace();
     const upsert = vi.fn().mockResolvedValue({ error: null });
     getSupabaseClient.mockResolvedValue(signedInClient({
       from: vi.fn(() => ({ upsert })),
@@ -200,6 +221,7 @@ describe('saveProfile', () => {
   });
 
   it('surfaces a cloud write failure as a ProfileClientError', async () => {
+    useCloudWorkspace();
     const upsert = vi.fn().mockResolvedValue({
       error: { code: '42501', message: 'permission denied' },
     });
@@ -208,12 +230,61 @@ describe('saveProfile', () => {
     }));
 
     await expect(saveProfile(validProfile)).rejects.toBeInstanceOf(ProfileClientError);
-    expect(window.localStorage.getItem(PROFILE_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(cloudProfileKey)).toBeNull();
+  });
+});
+
+describe('workspace isolation', () => {
+  it('keeps cloud profile cache separate from the local workspace profile', async () => {
+    window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(validProfile));
+    useCloudWorkspace();
+
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    getSupabaseClient.mockResolvedValue(signedInClient({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({ maybeSingle })),
+        })),
+      })),
+    }));
+
+    // A missing cloud row in a cloud workspace must not inherit the local profile.
+    await expect(loadProfile()).resolves.toEqual(DEFAULT_PROFILE);
+
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    getSupabaseClient.mockResolvedValue(signedInClient({
+      from: vi.fn(() => ({ upsert })),
+    }));
+
+    await saveProfile({ ...validProfile, weight: 71 });
+
+    expect(JSON.parse(
+      window.localStorage.getItem(cloudProfileKey) || '{}'
+    )).toMatchObject({ weight: 71 });
+    expect(JSON.parse(window.localStorage.getItem(PROFILE_STORAGE_KEY) || '{}')).toEqual(validProfile);
+  });
+
+  it('never contacts Supabase from the local workspace even with a signed-in client', async () => {
+    window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(validProfile));
+    getSupabaseClient.mockResolvedValue(signedInClient({
+      rpc: vi.fn(),
+      from: vi.fn(),
+    }));
+
+    await expect(loadProfile()).resolves.toEqual(validProfile);
+    await saveProfile({ ...validProfile, weight: 73 });
+    await expect(isOrphanProfileAvailable()).resolves.toBe(false);
+    await expect(claimOrphanProfile()).resolves.toBeNull();
+
+    expect(getSupabaseClient).not.toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem(PROFILE_STORAGE_KEY) || '{}'))
+      .toMatchObject({ weight: 73 });
   });
 });
 
 describe('orphan profile helpers', () => {
   it('reports availability for a signed-in rider', async () => {
+    useCloudWorkspace();
     const rpc = vi.fn().mockResolvedValue({ data: true, error: null });
     getSupabaseClient.mockResolvedValue(signedInClient({ rpc }));
 
@@ -222,6 +293,7 @@ describe('orphan profile helpers', () => {
   });
 
   it('reports nothing available without a session', async () => {
+    useCloudWorkspace();
     const rpc = vi.fn();
     getSupabaseClient.mockResolvedValue(signedInClient({
       auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }) },
@@ -233,6 +305,7 @@ describe('orphan profile helpers', () => {
   });
 
   it('claims and caches the returned profile', async () => {
+    useCloudWorkspace();
     const rpc = vi.fn().mockResolvedValue({
       data: [{ age: 41, max_hr: 177, max_hr_source: 'auto', ftp: 240, weight: 72.5 }],
       error: null,
@@ -249,10 +322,11 @@ describe('orphan profile helpers', () => {
       weight: 72.5,
       restingHr: 0,
     });
-    expect(JSON.parse(window.localStorage.getItem(PROFILE_STORAGE_KEY) || '{}')).toEqual(claimed);
+    expect(JSON.parse(window.localStorage.getItem(cloudProfileKey) || '{}')).toEqual(claimed);
   });
 
   it('returns null when there is nothing to claim', async () => {
+    useCloudWorkspace();
     const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
     getSupabaseClient.mockResolvedValue(signedInClient({ rpc }));
 

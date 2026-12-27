@@ -1,4 +1,9 @@
 import {
+  getActiveWorkspace,
+  workspaceStorageKey,
+  type WorkspaceIdentity,
+} from '@/lib/workspace';
+import {
   ACTIVE_SESSION_HISTORY_POINT_LIMITS,
   ACTIVE_SESSION_PERSIST_INTERVAL_MS,
   ACTIVE_SESSION_STORAGE_KEY,
@@ -10,7 +15,12 @@ import {
 } from './constants';
 import type { ActiveSessionSnapshot, HistoryData, WorkoutSession } from './types';
 
-let pendingActiveSessionSnapshot: ActiveSessionSnapshot | null = null;
+interface PendingActiveSessionSnapshot {
+  snapshot: ActiveSessionSnapshot;
+  workspace: WorkspaceIdentity;
+}
+
+let pendingActiveSessionSnapshot: PendingActiveSessionSnapshot | null = null;
 let activeSessionPersistTimer: ReturnType<typeof setTimeout> | null = null;
 let lastActiveSessionPersistAt = 0;
 let hasActiveSessionFlushListener = false;
@@ -105,9 +115,12 @@ export const trySetLocalStorageItem = (
   }
 };
 
-export const compactStoredSessionHistoryForQuota = () => {
+export const compactStoredSessionHistoryForQuota = (
+  workspace: WorkspaceIdentity = getActiveWorkspace()
+) => {
+  const sessionHistoryKey = workspaceStorageKey(SESSION_HISTORY_STORAGE_KEY, workspace);
   try {
-    const saved = localStorage.getItem(SESSION_HISTORY_STORAGE_KEY);
+    const saved = localStorage.getItem(sessionHistoryKey);
     if (!saved) return false;
 
     const parsed = JSON.parse(saved);
@@ -121,7 +134,7 @@ export const compactStoredSessionHistoryForQuota = () => {
       );
       if (
         trySetLocalStorageItem(
-          SESSION_HISTORY_STORAGE_KEY,
+          sessionHistoryKey,
           JSON.stringify(compacted),
           { removeExisting: true }
         )
@@ -134,7 +147,7 @@ export const compactStoredSessionHistoryForQuota = () => {
   }
 
   try {
-    localStorage.removeItem(SESSION_HISTORY_STORAGE_KEY);
+    localStorage.removeItem(sessionHistoryKey);
   } catch {
     // Ignore cleanup failures; the active session fallback below will still fail gracefully.
   }
@@ -227,35 +240,47 @@ export const removeWorkoutStorageValue = async (key: string) => {
   }
 };
 
-export const persistActiveSessionToIndexedDb = (state: ActiveSessionSnapshot) => {
+export const persistActiveSessionToIndexedDb = (
+  state: ActiveSessionSnapshot,
+  workspace: WorkspaceIdentity = getActiveWorkspace()
+) => {
+  const activeSessionKey = workspaceStorageKey(ACTIVE_SESSION_STORAGE_KEY, workspace);
   activeSessionIndexedDbQueue = activeSessionIndexedDbQueue
     .catch(() => undefined)
     .then(() => {
       if (state.sessionStartTime === null) {
-        return removeWorkoutStorageValue(ACTIVE_SESSION_STORAGE_KEY);
+        return removeWorkoutStorageValue(activeSessionKey);
       }
 
       return setWorkoutStorageValue(
-        ACTIVE_SESSION_STORAGE_KEY,
+        activeSessionKey,
         buildActiveSessionStorageSnapshot(state)
       );
     });
 };
 
-export const persistSessionHistoryToIndexedDb = (sessions: WorkoutSession[]) => {
+export const persistSessionHistoryToIndexedDb = (
+  sessions: WorkoutSession[],
+  workspace: WorkspaceIdentity = getActiveWorkspace()
+) => {
+  const sessionHistoryKey = workspaceStorageKey(SESSION_HISTORY_STORAGE_KEY, workspace);
   sessionHistoryIndexedDbQueue = sessionHistoryIndexedDbQueue
     .catch(() => undefined)
-    .then(() => setWorkoutStorageValue(SESSION_HISTORY_STORAGE_KEY, sessions));
+    .then(() => setWorkoutStorageValue(sessionHistoryKey, sessions));
   return sessionHistoryIndexedDbQueue;
 };
 
-export const writeActiveSession = (state: ActiveSessionSnapshot) => {
+export const writeActiveSession = (
+  state: ActiveSessionSnapshot,
+  workspace: WorkspaceIdentity = getActiveWorkspace()
+) => {
   if (typeof window === 'undefined') return;
-  persistActiveSessionToIndexedDb(state);
+  const activeSessionKey = workspaceStorageKey(ACTIVE_SESSION_STORAGE_KEY, workspace);
+  persistActiveSessionToIndexedDb(state, workspace);
 
   try {
     if (state.sessionStartTime === null) {
-      localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+      localStorage.removeItem(activeSessionKey);
     } else {
       const historyLimits = [
         state.history.length,
@@ -269,21 +294,21 @@ export const writeActiveSession = (state: ActiveSessionSnapshot) => {
         const snapshot = buildActiveSessionStorageSnapshot(state, limit);
         const serialized = JSON.stringify(snapshot);
 
-        if (trySetLocalStorageItem(ACTIVE_SESSION_STORAGE_KEY, serialized)) {
+        if (trySetLocalStorageItem(activeSessionKey, serialized)) {
           warnedActiveSessionStorageQuota = false;
           return;
         }
 
-        if (!triedCompactingHistory && compactStoredSessionHistoryForQuota()) {
+        if (!triedCompactingHistory && compactStoredSessionHistoryForQuota(workspace)) {
           triedCompactingHistory = true;
-          if (trySetLocalStorageItem(ACTIVE_SESSION_STORAGE_KEY, serialized)) {
+          if (trySetLocalStorageItem(activeSessionKey, serialized)) {
             warnedActiveSessionStorageQuota = false;
             return;
           }
         }
       }
 
-      localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+      localStorage.removeItem(activeSessionKey);
       if (!warnedActiveSessionStorageQuota) {
         console.warn(
           'Active workout recovery data exceeded browser storage quota and was not persisted. The in-memory workout is still recording.'
@@ -305,7 +330,8 @@ export const persistActiveSession = (
   if (!hasActiveSessionFlushListener) {
     const flushPendingSnapshot = () => {
       if (pendingActiveSessionSnapshot) {
-        writeActiveSession(pendingActiveSessionSnapshot);
+        const { snapshot, workspace } = pendingActiveSessionSnapshot;
+        writeActiveSession(snapshot, workspace);
         pendingActiveSessionSnapshot = null;
         lastActiveSessionPersistAt = Date.now();
       }
@@ -321,12 +347,12 @@ export const persistActiveSession = (
       activeSessionPersistTimer = null;
     }
     pendingActiveSessionSnapshot = null;
-    writeActiveSession(state);
+    writeActiveSession(state, getActiveWorkspace());
     lastActiveSessionPersistAt = Date.now();
     return;
   }
 
-  pendingActiveSessionSnapshot = state;
+  pendingActiveSessionSnapshot = { snapshot: state, workspace: getActiveWorkspace() };
 
   const now = Date.now();
   const elapsedSinceLastPersist = now - lastActiveSessionPersistAt;
@@ -335,10 +361,10 @@ export const persistActiveSession = (
       clearTimeout(activeSessionPersistTimer);
       activeSessionPersistTimer = null;
     }
-    const snapshot = pendingActiveSessionSnapshot;
+    const pending = pendingActiveSessionSnapshot;
     pendingActiveSessionSnapshot = null;
-    if (snapshot) {
-      writeActiveSession(snapshot);
+    if (pending) {
+      writeActiveSession(pending.snapshot, pending.workspace);
       lastActiveSessionPersistAt = now;
     }
     return;
@@ -347,24 +373,28 @@ export const persistActiveSession = (
   if (!activeSessionPersistTimer) {
     activeSessionPersistTimer = setTimeout(() => {
       activeSessionPersistTimer = null;
-      const snapshot = pendingActiveSessionSnapshot;
+      const pending = pendingActiveSessionSnapshot;
       pendingActiveSessionSnapshot = null;
-      if (snapshot) {
-        writeActiveSession(snapshot);
+      if (pending) {
+        writeActiveSession(pending.snapshot, pending.workspace);
         lastActiveSessionPersistAt = Date.now();
       }
     }, ACTIVE_SESSION_PERSIST_INTERVAL_MS - elapsedSinceLastPersist);
   }
 };
 
-export const persistSessionHistory = (sessions: WorkoutSession[]): Promise<void> | void => {
+export const persistSessionHistory = (
+  sessions: WorkoutSession[],
+  workspace: WorkspaceIdentity = getActiveWorkspace()
+): Promise<void> | void => {
   if (typeof window === 'undefined') return;
-  const indexedDbWrite = persistSessionHistoryToIndexedDb(sessions);
+  const sessionHistoryKey = workspaceStorageKey(SESSION_HISTORY_STORAGE_KEY, workspace);
+  const indexedDbWrite = persistSessionHistoryToIndexedDb(sessions, workspace);
 
   const localStorageFallback = compactSessionsForStorage(sessions, 10, 20);
   if (
     trySetLocalStorageItem(
-      SESSION_HISTORY_STORAGE_KEY,
+      sessionHistoryKey,
       JSON.stringify(localStorageFallback),
       { removeExisting: true }
     )
@@ -374,7 +404,7 @@ export const persistSessionHistory = (sessions: WorkoutSession[]): Promise<void>
   }
 
   try {
-    localStorage.removeItem(SESSION_HISTORY_STORAGE_KEY);
+    localStorage.removeItem(sessionHistoryKey);
   } catch {
     // Ignore cleanup failures; the in-memory history remains available until reload.
   }

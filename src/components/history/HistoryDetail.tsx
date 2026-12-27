@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, Calendar, Timer, Zap, Heart, Bike, Activity, Download, Route, Flame, Cloud, CloudOff, FlaskConical, Trash2, Share2, Sparkles } from 'lucide-react';
+import { ArrowLeft, Calendar, Timer, Zap, Heart, Bike, Activity, Download, Route, Flame, Cloud, CloudOff, FlaskConical, Trash2, Share2, Sparkles, HardDrive } from 'lucide-react';
 import { StackedWorkoutChart } from './StackedWorkoutChart';
 import { formatDate, formatDuration } from '../../utils/formatters';
 import { downloadTCX } from '../../lib/export-service';
@@ -13,6 +13,7 @@ import { compareSessionEffort, EFFORT_AGREEMENT_KEYS, getSessionRpeLoad } from '
 import { resolveBodyMetric, type BodyHistoryEntry } from '../../lib/body-history';
 import { ShareWorkoutCardModal } from './ShareWorkoutCardModal';
 import { useI18n } from '@/i18n';
+import { useIsCloudWorkspace } from '@/hooks/useWorkspace';
 import type { HistoryData, WorkoutSession } from '@/store/useWorkoutStore';
 import type { FullWorkoutStats, WorkoutZoneStat } from '@/lib/history-types';
 
@@ -140,6 +141,7 @@ export const HistoryDetail = ({
   onDeleteSession
 }: HistoryDetailProps) => {
   const { t, locale } = useI18n();
+  const isCloudWorkspace = useIsCloudWorkspace();
   const [isDetailReady, setIsDetailReady] = useState(false);
   const [showZoneBpm, setShowZoneBpm] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -225,6 +227,11 @@ export const HistoryDetail = ({
                   >
                     <FlaskConical size={10} />
                     {t('Demo — local only')}
+                  </span>
+                ) : !isCloudWorkspace ? (
+                  <span className="inline-flex items-center gap-1 rounded border border-vp-border bg-vp-accent/[0.03] px-2.5 py-1 text-[9px] font-mono uppercase tracking-widest text-vp-muted">
+                    <HardDrive size={10} />
+                    {t('Local')}
                   </span>
                 ) : session.synced_to_supabase ? (
                   <span className="inline-flex items-center gap-1 rounded border border-vp-positive/20 bg-vp-positive/5 px-2.5 py-1 text-[9px] font-mono uppercase tracking-widest text-vp-positive">
