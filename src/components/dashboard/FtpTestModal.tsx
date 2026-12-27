@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Activity, Award, Bike, Timer, X, Zap } from 'lucide-react';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
@@ -65,16 +65,40 @@ export const FtpTestModal = ({
   onApply,
 }: FtpTestModalProps) => {
   const { t } = useI18n();
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const [applyState, setApplyState] = useState<ApplyState>('idle');
-  const [applyError, setApplyError] = useState<string | null>(null);
+  const lastSaveState = useRef<FtpTestSaveState>('idle');
 
   useEffect(() => {
     if (status !== 'result') {
       setApplyState('idle');
-      setApplyError(null);
     }
   }, [status]);
+
+  useEffect(() => {
+    if (saveState === lastSaveState.current) return;
+    lastSaveState.current = saveState;
+    if (saveState === 'saving') {
+      toast({
+        id: 'ftp-save-status',
+        tone: 'info',
+        message: t('Saving the test session...'),
+        duration: 0,
+      });
+    } else if (saveState === 'saved') {
+      toast({
+        id: 'ftp-save-status',
+        tone: 'success',
+        message: t('Saved to History as an FTP test.'),
+      });
+    } else if (saveState === 'failed') {
+      toast({
+        id: 'ftp-save-status',
+        tone: 'danger',
+        message: t('The result is ready, but the session could not be saved.'),
+      });
+    }
+  }, [saveState, toast, t]);
 
   if (status === 'closed') return null;
 
@@ -92,22 +116,18 @@ export const FtpTestModal = ({
   const handleApply = async () => {
     if (!result?.valid || result.ftp === null) return;
     setApplyState('saving');
-    setApplyError(null);
     try {
       await onApply(result.ftp);
       setApplyState('done');
+      toast({ tone: 'success', message: t('FTP applied') });
     } catch (error) {
       setApplyState('error');
-      setApplyError(error instanceof Error ? error.message : t('Could not save your FTP. Try again.'));
+      toast({
+        tone: 'danger',
+        message: error instanceof Error ? error.message : t('Could not save your FTP. Try again.'),
+      });
     }
   };
-
-  const saveNotice = (() => {
-    if (saveState === 'saving') return t('Saving the test session...');
-    if (saveState === 'saved') return t('Saved to History as an FTP test.');
-    if (saveState === 'failed') return t('The result is ready, but the session could not be saved.');
-    return null;
-  })();
 
   return (
     <div
@@ -331,18 +351,6 @@ export const FtpTestModal = ({
               </div>
             </div>
 
-            {saveNotice && (
-              <p className={`text-[11px] leading-5 ${saveState === 'failed' ? 'text-vp-danger' : 'text-hw-muted'}`}>
-                {saveNotice}
-              </p>
-            )}
-
-            {applyError && (
-              <p className="rounded-lg border border-vp-danger/30 bg-vp-danger/10 px-3 py-2 text-[11px] leading-5 text-vp-danger">
-                {applyError}
-              </p>
-            )}
-
             <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
@@ -389,12 +397,6 @@ export const FtpTestModal = ({
               <div className="text-[9px] uppercase tracking-wider text-hw-muted">{t('Data coverage')}</div>
               <div className="mt-1 text-sm font-bold text-vp-text">{getFtpCoveragePercent(result.coverageSeconds)}%</div>
             </div>
-
-            {saveNotice && (
-              <p className={`text-[11px] leading-5 ${saveState === 'failed' ? 'text-vp-danger' : 'text-hw-muted'}`}>
-                {saveNotice}
-              </p>
-            )}
 
             <div className="flex flex-col gap-2 sm:flex-row">
               <button

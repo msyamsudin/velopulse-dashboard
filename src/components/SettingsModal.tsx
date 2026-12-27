@@ -7,7 +7,7 @@ import { ProfileClientError, saveProfile } from '@/lib/profile-client';
 // Components
 import { ProfileTab } from './settings/ProfileTab';
 import { SystemTab } from './settings/SystemTab';
-import { IconButton, SegmentedControl } from './ui';
+import { IconButton, SegmentedControl, useFeedback } from './ui';
 import { useI18n } from '@/i18n';
 
 interface SettingsModalProps {
@@ -25,9 +25,9 @@ interface SettingsModalProps {
   onRequestSignIn?: () => void;
 }
 
-type SaveState = { status: 'idle' | 'saving' | 'success' | 'error'; message: string };
+type SaveState = { status: 'idle' | 'saving' | 'success' | 'error' };
 
-const IDLE_SAVE: SaveState = { status: 'idle', message: '' };
+const IDLE_SAVE: SaveState = { status: 'idle' };
 
 export const SettingsModal = ({
   onClose,
@@ -42,6 +42,7 @@ export const SettingsModal = ({
   onRequestSignIn,
 }: SettingsModalProps) => {
   const { locale, setLocale, t } = useI18n();
+  const { toast } = useFeedback();
   const [activeTab, setActiveTab] = useState<'profile' | 'system'>(initialTab);
 
   // Draf hanya ada setelah pengguna menyunting. Selama `null`, formulir membaca
@@ -60,10 +61,10 @@ export const SettingsModal = ({
 
   const handleSaveProfile = async () => {
     if (!profileEditable || profileSave.status === 'saving') return;
-    setProfileSave({ status: 'saving', message: '' });
+    setProfileSave({ status: 'saving' });
     try {
       const savedProfile = await saveProfile(profile);
-      setProfileSave({ status: 'success', message: '' });
+      setProfileSave({ status: 'success' });
       onSave(savedProfile);
       setDraft(null);
       setTimeout(() => {
@@ -74,7 +75,8 @@ export const SettingsModal = ({
       const errorMsg = error instanceof ProfileClientError
         ? error.userMessage || error.message
         : t('Could not reach the server. Check your internet connection.');
-      setProfileSave({ status: 'error', message: errorMsg });
+      setProfileSave({ status: 'error' });
+      toast({ tone: 'danger', message: errorMsg });
     }
   };
 
@@ -131,7 +133,6 @@ export const SettingsModal = ({
                 setProfile={setProfile}
                 onSave={handleSaveProfile}
                 saveStatus={profileSave.status}
-                saveError={profileSave.message}
                 canSave={profileEditable}
                 loadStatus={profileStatus}
                 loadError={profileError?.userMessage ?? null}

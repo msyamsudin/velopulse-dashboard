@@ -25,11 +25,14 @@ export interface ToastAction {
 }
 
 export interface ToastOptions {
+  /** Berbagi id menggantikan toast dengan id yang sama, misalnya status yang berubah. */
+  id?: string;
   message: string;
   tone?: ToastTone;
   /** 0 keeps the toast until the user dismisses it. */
   duration?: number;
   action?: ToastAction;
+  onDismiss?: () => void;
 }
 
 export interface ConfirmOptions {
@@ -49,6 +52,7 @@ interface FeedbackContextValue {
 interface ToastItem extends Required<Pick<ToastOptions, 'message' | 'tone' | 'duration'>> {
   id: string;
   action?: ToastAction;
+  onDismiss?: () => void;
 }
 
 interface ConfirmRequest extends ConfirmOptions {
@@ -104,15 +108,20 @@ const ToastCard = ({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
   const meta = TOAST_TONE[item.tone];
   const Icon = meta.icon;
 
+  const dismiss = useCallback(() => {
+    item.onDismiss?.();
+    onDismiss(item.id);
+  }, [item, onDismiss]);
+
   useEffect(() => {
     if (item.duration <= 0) return;
-    const timer = setTimeout(() => onDismiss(item.id), item.duration);
+    const timer = setTimeout(dismiss, item.duration);
     return () => clearTimeout(timer);
-  }, [item.duration, item.id, onDismiss]);
+  }, [item.duration, dismiss]);
 
   const handleAction = () => {
     item.action?.onClick();
-    onDismiss(item.id);
+    dismiss();
   };
 
   return (
@@ -142,7 +151,7 @@ const ToastCard = ({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         </div>
         <button
           type="button"
-          onClick={() => onDismiss(item.id)}
+          onClick={dismiss}
           aria-label={t('Close')}
           className="vp-focus-ring shrink-0 rounded p-1 text-vp-muted transition-colors hover:bg-vp-text/5 hover:text-vp-text"
         >
@@ -174,15 +183,19 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toast = useCallback((options: ToastOptions) => {
-    toastCounter.current += 1;
+    if (!options.id) toastCounter.current += 1;
     const item: ToastItem = {
-      id: `vp-toast-${toastCounter.current}`,
+      id: options.id ?? `vp-toast-${toastCounter.current}`,
       message: options.message,
       tone: options.tone ?? 'info',
       duration: options.duration ?? DEFAULT_TOAST_DURATION_MS,
       action: options.action,
+      onDismiss: options.onDismiss,
     };
-    setToasts(prev => [...prev, item].slice(-MAX_VISIBLE_TOASTS));
+    setToasts(prev => {
+      const withoutSame = options.id ? prev.filter(entry => entry.id !== item.id) : prev;
+      return [...withoutSame, item].slice(-MAX_VISIBLE_TOASTS);
+    });
     return item.id;
   }, []);
 

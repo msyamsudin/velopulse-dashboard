@@ -3,7 +3,7 @@
    The React Compiler treats new Date() as a non-deterministic bailout, so it
    cannot verify manual memoization in this component; the memos below are
    correct and dep-complete. */
-import { useRef, useState, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useWorkoutHistoryData } from '../hooks/useWorkoutHistoryData';
 import { HistoryList } from './history/HistoryList';
@@ -11,7 +11,7 @@ import { HistorySummary } from './history/HistorySummary';
 import { RecordsOverview } from './history/RecordsOverview';
 import { HistoryDetail } from './history/HistoryDetail';
 import { SessionCharts } from './history/SessionCharts';
-import { Download, RefreshCw, Search, Upload, X, AlertTriangle, Trash2 } from 'lucide-react';
+import { Download, RefreshCw, Search, Upload, X, Trash2 } from 'lucide-react';
 import type { DeleteSessionResult, ImportTcxResult, WorkoutSession } from '../store/useWorkoutStore';
 import { isSupabaseSyncPending } from '../store/workout/session-utils';
 import { getSessionOutcome, getWorkoutQuality } from '../lib/workout-analysis';
@@ -57,7 +57,7 @@ export const WorkoutHistory = ({
   onDismissSupabaseError
 }: WorkoutHistoryProps) => {
   const { t, locale } = useI18n();
-  const { toast, confirm } = useFeedback();
+  const { toast, confirm, dismissToast } = useFeedback();
   const isCloudWorkspace = useIsCloudWorkspace();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'sessions' | 'charts' | 'summary' | 'records'>('sessions');
@@ -229,7 +229,7 @@ export const WorkoutHistory = ({
     [sessions, isCloudWorkspace]
   );
 
-  const handleRetrySupabaseSync = async () => {
+  const handleRetrySupabaseSync = useCallback(async () => {
     if (!onSyncSupabasePending) return;
     setIsSupabaseRetrying(true);
     try {
@@ -237,7 +237,30 @@ export const WorkoutHistory = ({
     } finally {
       setIsSupabaseRetrying(false);
     }
-  };
+  }, [onSyncSupabasePending]);
+
+  useEffect(() => {
+    if (!supabaseSyncError) return;
+    const id = toast({
+      id: 'history-sync-error',
+      tone: 'warning',
+      duration: 0,
+      message: `${t('History sync unavailable')}: ${supabaseSyncError.userMessage}`,
+      action: onSyncSupabasePending
+        ? { label: t('Retry Supabase sync'), onClick: () => { void handleRetrySupabaseSync(); } }
+        : undefined,
+      onDismiss: onDismissSupabaseError,
+    });
+    return () => dismissToast(id);
+  }, [
+    supabaseSyncError,
+    onSyncSupabasePending,
+    onDismissSupabaseError,
+    handleRetrySupabaseSync,
+    toast,
+    dismissToast,
+    t,
+  ]);
 
   const handleLoadOlder = async () => {
     if (!onLoadMoreSupabaseHistory) return;
@@ -408,38 +431,6 @@ export const WorkoutHistory = ({
                 </button>
               </div>
             </div>
-
-            {supabaseSyncError && (
-              <div className="mb-3 flex flex-wrap items-start gap-3 rounded-lg border border-vp-warning/40 bg-vp-warning/10 px-3 py-2.5">
-                <AlertTriangle size={14} className="mt-0.5 shrink-0 text-vp-warning" />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-vp-warning">
-                    {t('History sync unavailable')}
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-vp-text/80">
-                    {supabaseSyncError.userMessage}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {onSyncSupabasePending && (
-                    <IconButton
-                      onClick={handleRetrySupabaseSync}
-                      disabled={isSupabaseRetrying}
-                      label={t('Retry Supabase sync')}
-                      icon={<RefreshCw size={13} className={isSupabaseRetrying ? 'animate-spin' : ''} />}
-                      tone="primary"
-                    />
-                  )}
-                  {onDismissSupabaseError && (
-                    <IconButton
-                      onClick={onDismissSupabaseError}
-                      label={t('Close')}
-                      icon={<X size={13} />}
-                    />
-                  )}
-                </div>
-              </div>
-            )}
 
             {viewMode === 'sessions' ? (
               <div className="flex-1 flex flex-col overflow-hidden">

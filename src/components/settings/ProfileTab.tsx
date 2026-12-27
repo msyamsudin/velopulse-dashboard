@@ -19,7 +19,6 @@ interface ProfileTabProps {
   setProfile: (profile: UserProfile) => void;
   onSave: () => void;
   saveStatus: string;
-  saveError?: string;
   /** False saat profil belum diketahui: menyimpan akan menulis nilai default. */
   canSave?: boolean;
   loadStatus?: 'loading' | 'ready' | 'new' | 'error';
@@ -127,7 +126,6 @@ export const ProfileTab = ({
   setProfile,
   onSave,
   saveStatus,
-  saveError,
   canSave = true,
   loadStatus = 'ready',
   loadError,
@@ -327,12 +325,6 @@ export const ProfileTab = ({
           <p className="mt-1 text-[10px] leading-4 text-vp-muted">
             {t('Training is never blocked; these values only gate power and body-mass metrics.')}
           </p>
-        </div>
-      )}
-
-      {saveError && saveStatus === 'error' && (
-        <div className="rounded-lg border border-vp-danger/30 bg-vp-danger/10 px-3 py-2 text-[10px] font-mono uppercase tracking-[0.12em] text-vp-danger">
-          {saveError}
         </div>
       )}
 
