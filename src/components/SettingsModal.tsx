@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Settings, User, X } from 'lucide-react';
 import type { UserProfile } from '@/lib/profile';
-import { fetchProfileApi } from '@/lib/profile-api';
+import { ProfileClientError, saveProfile } from '@/lib/profile-client';
 
 // Components
 import { ProfileTab } from './settings/ProfileTab';
@@ -58,32 +58,19 @@ export const SettingsModal = ({
     if (!profileEditable || profileSave.status === 'saving') return;
     setProfileSave({ status: 'saving', message: '' });
     try {
-      const res = await fetchProfileApi('/api/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profile)
-      });
-
-      if (res.ok) {
-        setProfileSave({ status: 'success', message: '' });
-        onSave(profile);
-        setDraft(null);
-        setTimeout(() => {
-          setProfileSave(IDLE_SAVE);
-          onClose();
-        }, 1000);
-      } else {
-        let errorMsg = t('Failed to save profile');
-        try {
-          const data = await res.json();
-          errorMsg = data.userMessage || data.error || errorMsg;
-        } catch {
-          errorMsg = t('Failed to save profile (HTTP {status})', { status: res.status });
-        }
-        setProfileSave({ status: 'error', message: errorMsg });
-      }
-    } catch {
-      setProfileSave({ status: 'error', message: t('Could not reach the server. Check your internet connection.') });
+      const savedProfile = await saveProfile(profile);
+      setProfileSave({ status: 'success', message: '' });
+      onSave(savedProfile);
+      setDraft(null);
+      setTimeout(() => {
+        setProfileSave(IDLE_SAVE);
+        onClose();
+      }, 1000);
+    } catch (error) {
+      const errorMsg = error instanceof ProfileClientError
+        ? error.userMessage || error.message
+        : t('Could not reach the server. Check your internet connection.');
+      setProfileSave({ status: 'error', message: errorMsg });
     }
   };
 

@@ -32,7 +32,7 @@ import { HrrModal } from './components/dashboard/HrrModal';
 import { FtpTestModal } from './components/dashboard/FtpTestModal';
 import { EmptyState } from './components/ui';
 import { useI18n } from './i18n';
-import { fetchProfileApi } from './lib/profile-api';
+import { ProfileClientError, saveProfile } from './lib/profile-client';
 
 const DeferredPanelLoader = () => {
   const { t } = useI18n();
@@ -281,24 +281,15 @@ export default function App() {
    */
   const applyFtp = async (ftp: number) => {
     const nextProfile = { ...userProfile, ftp };
-    const response = await fetchProfileApi('/api/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextProfile),
-    });
-
-    if (!response.ok) {
-      let message = t('Could not save your FTP. Try again.');
-      try {
-        const data = await response.json();
-        message = data.userMessage || data.error || message;
-      } catch {
-        // Respons tanpa JSON: pakai pesan umum.
-      }
+    try {
+      const savedProfile = await saveProfile(nextProfile);
+      setUserProfile(savedProfile);
+    } catch (error) {
+      const message = error instanceof ProfileClientError
+        ? error.userMessage || error.message
+        : t('Could not save your FTP. Try again.');
       throw new Error(message);
     }
-
-    setUserProfile(nextProfile);
   };
 
   if (authConfigured && !authLoading && !authSession && (forceAuthFlow || (authRequired && !skipAuth))) {

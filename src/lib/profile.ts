@@ -8,8 +8,8 @@
  * menyentuh enam tempat, dan ketidakcocokan sudah terjadi: klien menganggap
  * `restingHr` bagian dari profil, server membuangnya tanpa peringatan.
  *
- * Modul ini murni (tanpa `fs`, tanpa React) supaya dapat dipakai klien, route
- * API, dan tes dengan cara yang sama.
+ * Modul ini murni (tanpa `fs`, tanpa React) supaya dapat dipakai klien,
+ * helper profil, dan tes dengan cara yang sama.
  */
 
 export type MaxHrSource = 'auto' | 'manual';
@@ -69,7 +69,7 @@ const toNumber = (value: unknown): number => {
 };
 
 /**
- * Menormalkan payload API maupun baris database ke bentuk kanonik.
+ * Menormalkan payload formulir maupun baris database ke bentuk kanonik.
  *
  * Nama field camelCase (kontrak aplikasi) dan snake_case (kolom Supabase)
  * sama-sama diterima karena baris cloud dibaca apa adanya. Field yang tidak
@@ -133,10 +133,9 @@ const within = (value: number, min: number, max: number): boolean =>
 const hasAtMostOneDecimal = (value: number): boolean => Math.round(value * 10) / 10 === value;
 
 /**
- * Memeriksa profil sebelum disimpan, baik di klien (pesan inline) maupun di
- * route API (400 sebelum menyentuh database). Tanpa ini, usia negatif atau
- * field yang hilang berakhir sebagai error database yang tidak bisa dijelaskan
- * kepada pengguna.
+ * Memeriksa profil sebelum disimpan di klien (pesan inline) dan sebelum
+ * menyentuh database. Tanpa ini, usia negatif atau field yang hilang berakhir
+ * sebagai error database yang tidak bisa dijelaskan kepada pengguna.
  */
 export const validateProfile = (profile: UserProfile): ProfileErrors => {
   const errors: ProfileErrors = {};

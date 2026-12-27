@@ -10,7 +10,12 @@ import {
 import { useBluetoothStore } from '../store/useBluetoothStore';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { fetchProfileApi } from '@/lib/profile-api';
+import {
+  claimOrphanProfile as claimOrphanProfileFromCloud,
+  isOrphanProfileAvailable,
+  loadProfile,
+  ProfileClientError,
+} from '@/lib/profile-client';
 
 export interface ProfileLoadError {
   code: string;
@@ -46,57 +51,37 @@ export const useAppInitialization = () => {
     setBodyHistory(recordBodyEntry({ weight: profile.weight, restingHr: profile.restingHr }));
   }, []);
 
-  const loadProfile = useCallback(() => {
+  const loadProfileFromCacheOrCloud = useCallback(() => {
     setIsLoadingProfile(true);
     setProfileError(null);
-    fetchProfileApi('/api/profile')
-      .then(async res => {
-        if (!res.ok) {
-          let errorMsg = 'Fetch failed';
-          let errorCode = 'UNKNOWN';
-          let userMessage = 'Failed to load profile';
-          let retryable = true;
-          try {
-            const errData = await res.json();
-            errorMsg = errData.error || errorMsg;
-            errorCode = errData.code || errorCode;
-            userMessage = errData.userMessage || userMessage;
-            retryable = errData.retryable !== false;
-          } catch {
-            errorMsg = `Fetch failed with status ${res.status}`;
-          }
-          const err: ProfileLoadError = {
-            code: errorCode,
-            message: errorMsg,
-            userMessage,
-            retryable,
-          };
-          throw err;
-        }
-        return res.json();
-      })
+    loadProfile()
       .then(data => {
         // The setup gate only needs the values the app cannot work without:
         // age (→ maxHr). A missing FTP or weight no longer discards the stored
         // profile — those fields gate metrics (power zones, W/kg) and are
         // surfaced as an invitation in Settings instead of a locked cockpit.
-        if (data && !data.error && data.age > 0 && (data.maxHr > 0 || data.max_hr > 0)) {
+        if (data && data.age > 0 && data.maxHr > 0) {
           setUserProfileState({
             age: data.age,
-            maxHr: data.maxHr ?? data.max_hr,
+            maxHr: data.maxHr,
             maxHrSource: data.maxHrSource === 'manual' ? 'manual' : 'auto',
             ftp: data.ftp ?? 0,
             weight: data.weight ?? 0,
             // Baris lama belum punya kolom resting HR: pakai yang tercatat di
             // riwayat perangkat ini.
-            restingHr: data.restingHr ?? data.resting_hr ?? getLatestRestingHr() ?? 0,
+            restingHr: data.restingHr || getLatestRestingHr() || 0,
           });
         }
       })
       .catch(err => {
         console.error('Failed to load profile:', err);
-        if (err && typeof err === 'object' && 'code' in err) {
-          setProfileError(err as ProfileLoadError);
+        if (err instanceof ProfileClientError) {
+          setProfileError({
+            code: err.code,
+            message: err.message,
+            userMessage: err.userMessage,
+            retryable: err.retryable,
+          });
         } else {
           setProfileError({
             code: 'NETWORK_ERROR',
@@ -113,13 +98,12 @@ export const useAppInitialization = () => {
   }, []);
 
   useEffect(() => {
-    loadProfile();
-  }, [loadProfile, authUserId]);
+    loadProfileFromCacheOrCloud();
+  }, [loadProfileFromCacheOrCloud, authUserId]);
 
   /**
-   * Klaim profil lama hanya ditawarkan, tidak pernah dilakukan otomatis: dulu
-   * GET /api/profile mengambil baris tanpa pemilik saat akun pertama membuka
-   * aplikasi, sehingga profil perangkat lain bisa berpindah akun.
+   * Klaim profil lama hanya ditawarkan, tidak pernah dilakukan otomatis:
+   * membaca profil saja tidak boleh memindahkan baris milik perangkat lain.
    */
   useEffect(() => {
     if (!authUserId || isLoadingProfile) return undefined;
@@ -127,10 +111,9 @@ export const useAppInitialization = () => {
     if (userProfile.age > 0) return undefined;
     let cancelled = false;
 
-    fetchProfileApi('/api/profile/orphan')
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (!cancelled) setOrphanProfileAvailable(Boolean(data?.available));
+    isOrphanProfileAvailable()
+      .then(available => {
+        if (!cancelled) setOrphanProfileAvailable(available);
       })
       .catch(() => {
         // Tanpa kepastian, jangan tawarkan sesuatu yang mungkin gagal diklaim.
@@ -143,14 +126,12 @@ export const useAppInitialization = () => {
 
   const claimOrphanProfile = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetchProfileApi('/api/profile/claim', { method: 'POST' });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (!data?.claimed || !data.profile) {
+      const profile = await claimOrphanProfileFromCloud();
+      if (!profile) {
         setOrphanProfileAvailable(false);
         return false;
       }
-      setUserProfile(data.profile as UserProfile);
+      setUserProfile(profile);
       setOrphanProfileAvailable(false);
       return true;
     } catch {
@@ -198,7 +179,7 @@ export const useAppInitialization = () => {
     profileError,
     orphanProfileAvailable,
     claimOrphanProfile,
-    retryProfile: loadProfile,
+    retryProfile: loadProfileFromCacheOrCloud,
     sysConfigCheck,
   };
 };
