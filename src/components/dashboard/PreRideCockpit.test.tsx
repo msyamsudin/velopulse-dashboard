@@ -25,6 +25,7 @@ const renderCockpit = (
 ) => {
   const onStart = vi.fn();
   const onStartFtpTest = vi.fn();
+  const onOpenHrvCheck = vi.fn();
 
   render(
     <I18nProvider>
@@ -42,12 +43,13 @@ const renderCockpit = (
           onDisconnect={vi.fn()}
           onOpenSettings={vi.fn()}
           onStartFtpTest={onStartFtpTest}
+          onOpenHrvCheck={onOpenHrvCheck}
         />
       </FeedbackProvider>
     </I18nProvider>
   );
 
-  return { onStart, onStartFtpTest };
+  return { onStart, onStartFtpTest, onOpenHrvCheck };
 };
 
 afterEach(() => {
@@ -98,6 +100,16 @@ describe('PreRideCockpit FTP invitation', () => {
 
     expect(screen.getByRole('button', { name: 'Measure FTP' })).toBeDisabled();
     expect(screen.getByText('Connect the bike to start the test.')).toBeInTheDocument();
+  });
+});
+
+describe('PreRideCockpit HRV check', () => {
+  it('opens the HRV check without needing the bike', () => {
+    const { onOpenHrvCheck } = renderCockpit(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check HRV' }));
+
+    expect(onOpenHrvCheck).toHaveBeenCalledTimes(1);
   });
 });
 

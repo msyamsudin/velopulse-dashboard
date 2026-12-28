@@ -195,6 +195,21 @@ export const saveHrvDaily = (daily: HrvDaily): void => {
 };
 
 /**
+ * Acuan klasifikasi HRV: baseline tersimpan bila ada, kalau tidak median
+ * bacaan hari ini (provisional). Dipakai bersama oleh pencatatan live dan cek
+ * HRV supaya keduanya tidak bisa berbeda acuan.
+ */
+export const resolveHrvReference = (
+  baseline: number | null,
+  daily: HrvDaily | null,
+  now = new Date()
+): number | null => {
+  if (baseline !== null && baseline > 0) return baseline;
+  if (!daily || daily.date !== todayKey(now)) return null;
+  return finalizeDailyHrv(daily.readings);
+};
+
+/**
  * Record one live RMSSD reading for the day (throttled) and return the
  * current readiness classification:
  * - against yesterday's baseline once it exists,
@@ -224,7 +239,57 @@ export const recordHrvReading = (rmssd: number, now = Date.now()): ReadinessLeve
     saveHrvDaily(daily);
   }
 
-  const baseline = loadHrvBaseline();
-  const reference = baseline ?? finalizeDailyHrv(daily.readings);
+  const reference = resolveHrvReference(loadHrvBaseline(), daily, new Date(now));
   return reference !== null ? classifyReadiness(rmssd, reference) : null;
+};
+
+/** Durasi satu sesi cek HRV (detik). */
+export const HRV_CHECK_SECONDS = 60;
+
+/** Minimum RR-interval agar hasil cek dianggap cukup untuk dilaporkan. */
+export const HRV_CHECK_MIN_INTERVALS = 20;
+
+export type HrvCheckReason = 'no-rr' | 'insufficient';
+
+export interface HrvCheckEvaluation {
+  valid: boolean;
+  reason: HrvCheckReason | null;
+  /** RMSSD hasil cek (ms, dibulatkan) atau null bila data tidak cukup. */
+  rmssd: number | null;
+  /** Baseline tersimpan atau median hari ini (ms, dibulatkan). */
+  reference: number | null;
+  readiness: ReadinessLevel | null;
+}
+
+/**
+ * Evaluasi hasil cek HRV dari jendela RR-interval yang sudah terkumpul.
+ * Murni tanpa efek samping supaya ambang dan alasan kegagalan bisa diuji
+ * terpisah dari timer dan UI.
+ */
+export const evaluateHrvCheck = (
+  intervalsMs: number[],
+  baseline: number | null,
+  daily: HrvDaily | null,
+  now = new Date()
+): HrvCheckEvaluation => {
+  const intervals = intervalsMs.filter((value) => Number.isFinite(value) && value > 0);
+  if (intervals.length === 0) {
+    return { valid: false, reason: 'no-rr', rmssd: null, reference: null, readiness: null };
+  }
+
+  const rmssdRaw = computeRmssd(intervals, HRV_CHECK_MIN_INTERVALS);
+  if (rmssdRaw === null) {
+    return { valid: false, reason: 'insufficient', rmssd: null, reference: null, readiness: null };
+  }
+
+  const referenceRaw = resolveHrvReference(baseline, daily, now);
+  const readiness = referenceRaw !== null ? classifyReadiness(rmssdRaw, referenceRaw) : null;
+
+  return {
+    valid: true,
+    reason: null,
+    rmssd: Math.round(rmssdRaw),
+    reference: referenceRaw !== null ? Math.round(referenceRaw) : null,
+    readiness,
+  };
 };

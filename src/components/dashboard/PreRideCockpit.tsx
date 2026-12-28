@@ -45,6 +45,7 @@ interface PreRideCockpitProps {
   onDisconnect: () => void;
   onOpenSettings: () => void;
   onStartFtpTest: () => void;
+  onOpenHrvCheck: () => void;
 }
 
 interface PreRideRowProps {
@@ -146,7 +147,8 @@ export const PreRideCockpit = ({
   onStart,
   onDisconnect,
   onOpenSettings,
-  onStartFtpTest
+  onStartFtpTest,
+  onOpenHrvCheck
 }: PreRideCockpitProps) => {
   const { t } = useI18n();
   const { confirm } = useFeedback();
@@ -207,6 +209,15 @@ export const PreRideCockpit = ({
                   compact
                 />
               )}
+              <button
+                type="button"
+                onClick={onOpenHrvCheck}
+                aria-label={t('Check HRV')}
+                className="vp-focus-ring inline-flex items-center gap-1.5 border border-vp-border-strong px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-vp-muted transition-colors hover:border-vp-text hover:text-vp-text"
+              >
+                <Activity size={12} />
+                {t('Check HRV')}
+              </button>
             </div>
           </div>
 

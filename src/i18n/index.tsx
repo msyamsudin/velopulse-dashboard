@@ -957,6 +957,31 @@ const id: Record<string, string> = {
   'Setup checklist:': 'Daftar periksa pengaturan:',
   'Local browser storage': 'Penyimpanan browser lokal',
   'Your profile could not be loaded. Check the message below, then retry the connection or open settings.': 'Profil Anda tidak dapat dimuat. Periksa pesan di bawah, lalu ulangi koneksi atau buka pengaturan.',
+
+  // Cek HRV mandiri: hanya butuh strap HR, tanpa sepeda dan tanpa rekaman latihan
+  'Check HRV': 'Cek HRV',
+  'Connect HR strap': 'Hubungkan strap HR',
+  'Close dialog': 'Tutup dialog',
+  'Check your body condition from heart-rate variability.': 'Lihat kondisi tubuh dari variabilitas detak jantung.',
+  'Sit still and breathe normally.': 'Duduk tenang dan bernapas normal.',
+  'Heart rate strap only': 'Cukup strap detak jantung',
+  'No stationary bike needed.': 'Tidak perlu sepeda statis.',
+  'No workout is recorded': 'Tidak ada latihan yang direkam',
+  'Connect your heart rate strap to start the HRV check.': 'Hubungkan strap detak jantung untuk memulai cek HRV.',
+  'Start check': 'Mulai cek',
+  'Measuring HRV': 'Mengukur HRV',
+  'Keep still and breathe normally.': 'Tetap tenang dan bernapas normal.',
+  'RR intervals': 'Interval RR',
+  'Baseline not ready': 'Acuan belum siap',
+  'RMSSD is recorded. Repeat the check a few times to build a personal reference.': 'RMSSD sudah tercatat. Ulangi cek beberapa kali untuk membentuk acuan pribadi.',
+  'HRV not measured': 'HRV belum terukur',
+  'Your heart-rate strap did not send RR intervals. Use a strap that supports RR intervals.': 'Strap detak jantung tidak mengirim interval RR. Gunakan strap yang mendukung interval RR.',
+  'Not enough heartbeat intervals were collected. Keep the strap on and try again.': 'Interval detak jantung yang terkumpul belum cukup. Pakai strap dan coba lagi.',
+  'Check again': 'Cek ulang',
+  'Reference': 'Acuan',
+  'HRV is below your reference. Your body needs recovery.': 'HRV di bawah acuan. Tubuh perlu pemulihan.',
+  'HRV is close to your reference. Your body condition is stable.': 'HRV mendekati acuan. Kondisi tubuh stabil.',
+  'HRV is above your reference. Your body looks recovered.': 'HRV di atas acuan. Tubuh tampak pulih.',
 };
 
 type I18nValue = {

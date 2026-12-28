@@ -32,8 +32,10 @@ import { RecordingCockpit } from './components/dashboard/RecordingCockpit';
 import { PreRideCockpit } from './components/dashboard/PreRideCockpit';
 import { useHeartRateRecovery } from './hooks/useHeartRateRecovery';
 import { useFtpTest } from './hooks/useFtpTest';
+import { useHrvCheck } from './hooks/useHrvCheck';
 import { HrrModal } from './components/dashboard/HrrModal';
 import { FtpTestModal } from './components/dashboard/FtpTestModal';
+import { HrvCheckModal } from './components/dashboard/HrvCheckModal';
 import { EmptyState, useFeedback } from './components/ui';
 import { useI18n } from './i18n';
 import { ProfileClientError, saveProfile } from './lib/profile-client';
@@ -74,6 +76,7 @@ export default function App() {
   const signOut = useAuthStore(state => state.signOut);
   const hrr = useHeartRateRecovery();
   const ftpTest = useFtpTest();
+  const hrvCheck = useHrvCheck();
   const isRecording = useWorkoutStore(state => state.isRecording);
   const configState = useSupabaseConfig();
   const configRevision = useSupabaseConfigRevision();
@@ -574,6 +577,7 @@ export default function App() {
                     onDisconnect={disconnect}
                     onOpenSettings={() => setShowSettings(true)}
                     onStartFtpTest={ftpTest.open}
+                    onOpenHrvCheck={hrvCheck.open}
                   />
                 )}
               </div>
@@ -637,6 +641,19 @@ export default function App() {
         onCancel={ftpTest.cancel}
         onClose={ftpTest.close}
         onApply={applyFtp}
+      />
+
+      <HrvCheckModal
+        status={hrvCheck.status}
+        remaining={hrvCheck.remaining}
+        result={hrvCheck.result}
+        currentHr={hrvCheck.currentHr}
+        liveRmssd={hrvCheck.liveRmssd}
+        liveRrCount={hrvCheck.liveRrCount}
+        hrConnected={hrConnected}
+        onStart={hrvCheck.start}
+        onConnectHr={connectHeartRate}
+        onClose={hrvCheck.close}
       />
 
       <HrrModal

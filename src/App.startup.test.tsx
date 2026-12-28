@@ -193,6 +193,20 @@ vi.mock('./hooks/useFtpTest', () => ({
   }),
 }));
 
+vi.mock('./hooks/useHrvCheck', () => ({
+  useHrvCheck: () => ({
+    status: 'closed',
+    remaining: 60,
+    result: null,
+    currentHr: 0,
+    liveRmssd: null,
+    liveRrCount: 0,
+    open: vi.fn(),
+    start: vi.fn(),
+    close: vi.fn(),
+  }),
+}));
+
 vi.mock('./components/layout/DashboardHeader', () => ({
   DashboardHeader: (props: Record<string, unknown>) => {
     mocks.headerProps = props;
@@ -224,6 +238,10 @@ vi.mock('./components/dashboard/HrrModal', () => ({
 
 vi.mock('./components/dashboard/FtpTestModal', () => ({
   FtpTestModal: () => null,
+}));
+
+vi.mock('./components/dashboard/HrvCheckModal', () => ({
+  HrvCheckModal: () => null,
 }));
 
 const ENV_KEYS = [

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyReadiness,
   computeRmssd,
+  evaluateHrvCheck,
   finalizeDailyHrv,
   hrvReadinessLabelKey,
   median,
@@ -141,5 +142,63 @@ describe('hrvReadinessLabelKey', () => {
     expect(hrvReadinessLabelKey(undefined)).toBeNull();
     expect(hrvReadinessLabelKey('')).toBeNull();
     expect(hrvReadinessLabelKey('toString')).toBeNull();
+  });
+});
+
+describe('evaluateHrvCheck', () => {
+  const now = new Date(2026, 7, 16, 8, 0);
+  const alternating = (variance: number, count = 24) =>
+    Array.from({ length: count }, (_, index) => (index % 2 === 0 ? 1000 : 1000 + variance));
+
+  it('reports no RR data when the strap only sends heart rate', () => {
+    expect(evaluateHrvCheck([], 50, null, now)).toEqual({
+      valid: false,
+      reason: 'no-rr',
+      rmssd: null,
+      reference: null,
+      readiness: null,
+    });
+  });
+
+  it('reports insufficient data below the minimum interval count', () => {
+    const result = evaluateHrvCheck(Array.from({ length: 10 }, () => 1000), 50, null, now);
+    expect(result.valid).toBe(false);
+    expect(result.reason).toBe('insufficient');
+    expect(result.rmssd).toBeNull();
+  });
+
+  it('classifies RMSSD against the stored baseline', () => {
+    expect(evaluateHrvCheck(alternating(20), 50, null, now)).toEqual({
+      valid: true,
+      reason: null,
+      rmssd: 20,
+      reference: 50,
+      readiness: 'strained',
+    });
+    expect(evaluateHrvCheck(alternating(60), 50, null, now).readiness).toBe('recovered');
+  });
+
+  it('uses today median as reference when no baseline is stored', () => {
+    const daily = {
+      date: todayKey(now),
+      readings: [40, 42, 44, 46, 48],
+      lastTs: now.getTime(),
+    };
+    expect(evaluateHrvCheck(alternating(40), null, daily, now)).toEqual({
+      valid: true,
+      reason: null,
+      rmssd: 40,
+      reference: 44,
+      readiness: 'balanced',
+    });
+  });
+
+  it('ignores a stale daily file and leaves readiness empty without a reference', () => {
+    const stale = { date: '2026-08-15', readings: [40, 42, 44, 46, 48], lastTs: 0 };
+    const result = evaluateHrvCheck(alternating(20), null, stale, now);
+    expect(result.valid).toBe(true);
+    expect(result.rmssd).toBe(20);
+    expect(result.reference).toBeNull();
+    expect(result.readiness).toBeNull();
   });
 });
