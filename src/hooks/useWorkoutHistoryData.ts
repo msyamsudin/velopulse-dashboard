@@ -1,12 +1,10 @@
 import { useMemo } from 'react';
 import { formatDuration } from '../utils/formatters';
 import { HR_ZONES, getSafeMaxHr } from '@/lib/constants';
-import { calculateEdwardsTrimp, calculateLoadTrend, calculateTrainingLoadMetrics, LOAD_TREND_DAYS } from '@/lib/training-load';
-import { computeBodyMetrics } from '@/lib/body-metrics';
-import { summarizeBodyTrend, type BodyHistoryEntry } from '@/lib/body-history';
+import { calculateEdwardsTrimp, calculateTrainingLoadMetrics } from '@/lib/training-load';
 import { summarizePowerZones } from '@/lib/power-zones';
 import { getProfileGate } from '@/lib/profile-gate';
-import { getFinalMetrics, getSessionTypeBucket, getWorkoutQuality, SESSION_TYPE_BUCKETS, type SessionTypeBucket } from '@/lib/workout-analysis';
+import { getFinalMetrics } from '@/lib/workout-analysis';
 import { useI18n } from '@/i18n';
 import type { WorkoutSession } from '@/store/useWorkoutStore';
 import type { HistoryData } from '@/store/useWorkoutStore';
@@ -17,12 +15,9 @@ import type {
   GlobalSummary,
   HistoryChartPoint,
   IntensitySummary,
-  AdvancedSummary,
   MetricKey,
   PeriodSummaryEntry,
-  SessionTypeZones,
   SummaryInsights,
-  WeeklyLoadPoint,
   WorkoutHistoryData,
   ZoneShare,
 } from '@/lib/history-types';
@@ -31,18 +26,10 @@ interface UseWorkoutHistoryDataProps {
   sessions: WorkoutSession[];
   maxHr: number;
   /**
-   * Rider FTP, used for the power-zone distribution. 0 means "not set": the
-   * block reports no zones and the UI asks for the value instead of showing an
-   * all-Z1 chart.
+   * FTP pesepeda untuk distribusi zona daya. 0 berarti belum diisi: blok zona
+   * daya tidak dilaporkan dan UI meminta FTP diisi.
    */
   ftp?: number;
-  /** Rider body weight, gating W/kg and kcal/kg/h. 0 means "not set". */
-  weight?: number;
-  /**
-   * Dated weight / resting-HR entries for the body-mass trends. Kept as a prop
-   * (read from storage once at startup) so this hook stays pure.
-   */
-  bodyHistory?: BodyHistoryEntry[];
   summaryPeriod: 'yearly' | 'monthly' | 'weekly' | 'daily';
   summaryRange: '7d' | '30d' | '90d' | '1y' | 'all';
   weeklyMetric: MetricKey;
@@ -123,13 +110,9 @@ const buildZoneStats = (maxHr: number) => {
  */
 const fullStatsCache = new WeakMap<WorkoutSession, { maxHr: number; stats: FullWorkoutStats }>();
 
-export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, weight = 0, bodyHistory = [], summaryPeriod, summaryRange, offsetDays = 0 }: UseWorkoutHistoryDataProps): WorkoutHistoryData => {
+export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, summaryPeriod, summaryRange, offsetDays = 0 }: UseWorkoutHistoryDataProps): WorkoutHistoryData => {
   const { locale, t } = useI18n();
-
-  // One definition of "which metric inputs are usable" for the whole app; the
-  // hook only forwards the derived flags so no component has to re-test the
-  // raw numbers.
-  const profileGate = useMemo(() => getProfileGate({ ftp, weight }), [ftp, weight]);
+  const hasFtp = getProfileGate({ ftp }).hasFtp;
 
   const calculateFullStats = useMemo(() => (session: WorkoutSession): FullWorkoutStats => {
     const history = session.history || [];
@@ -346,55 +329,6 @@ export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, weight = 0, bo
     return calculateTrainingLoadMetrics(Array.from(dailyLoads.values()));
   }, [sessions, offsetDays, calculateFullStats]);
 
-  // Four rolling 7-day windows over the same 28-day span the Load Ratio uses:
-  // the last bar is the acute week (its total equals acuteLoad) and the first
-  // three form the chronic baseline, so the chart stays consistent with the
-  // ratio numbers shown beside it.
-  const loadRatioWeeklyData = useMemo<WeeklyLoadPoint[]>(() => {
-    const endDate = new Date();
-    endDate.setDate(endDate.getDate() - offsetDays);
-    endDate.setHours(23, 59, 59, 999);
-
-    const windows: { start: Date; end: Date }[] = [];
-    for (let i = 3; i >= 0; i--) {
-      const start = new Date(endDate);
-      start.setDate(start.getDate() - (i * 7 + 6));
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      windows.push({ start, end });
-    }
-
-    const windowTrimp = windows.map(() => 0);
-    sessions.forEach(session => {
-      const sessionDate = new Date(session.date);
-      if (Number.isNaN(sessionDate.getTime()) || sessionDate < windows[0].start || sessionDate > windows[3].end) return;
-
-      const load = calculateFullStats(session).trainingLoad.score || 0;
-      for (let w = 0; w < windows.length; w++) {
-        if (sessionDate >= windows[w].start && sessionDate <= windows[w].end) {
-          windowTrimp[w] += load;
-          break;
-        }
-      }
-    });
-
-    const formatWindowLabel = (start: Date, end: Date) => {
-      const startLabel = `${start.getMonth() + 1}/${start.getDate()}`;
-      const endLabel = start.getMonth() === end.getMonth()
-        ? String(end.getDate())
-        : `${end.getMonth() + 1}/${end.getDate()}`;
-      return `${startLabel}–${endLabel}`;
-    };
-
-    return windows.map((window, index) => ({
-      label: formatWindowLabel(window.start, window.end),
-      trimp: Math.round(windowTrimp[index] * 10) / 10,
-      isCurrent: index === windows.length - 1,
-    }));
-  }, [sessions, offsetDays, calculateFullStats]);
-
   interface PeriodGroup {
     key: string;
     label: string;
@@ -507,9 +441,6 @@ export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, weight = 0, bo
       .map(session => session.stats.hrrScore as number);
     const totalTrainingLoad = summaryData.reduce((acc, curr) => acc + (curr.totalTrainingLoad || 0), 0);
     const totalSessions = summaryData.reduce((acc, curr) => acc + curr.sessionCount, 0);
-    // Single source for the 7-day load: the raw acute load used by Load
-    // Guidance (rounds only once, no per-day rounding accumulation).
-    const sevenDayTrainingLoad = trainingLoadMetrics.acuteLoad;
 
     return {
       totalDistance: summaryData.reduce((acc, curr) => acc + curr.totalDistance, 0).toFixed(2),
@@ -517,74 +448,34 @@ export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, weight = 0, bo
       totalDuration: formatDuration(summaryData.reduce((acc, curr) => acc + curr.totalDuration, 0)),
       totalSessions,
       totalTrainingLoad: Math.round(totalTrainingLoad * 10) / 10,
-      averageTrainingLoad: totalSessions > 0 ? Math.round((totalTrainingLoad / totalSessions) * 10) / 10 : 0,
-      sevenDayTrainingLoad,
       hrrSessions: hrrSessions.length,
       avgHrr,
       bestHrr,
       hrrSeries,
     };
-  }, [summaryData, filteredSessions, trainingLoadMetrics]);
+  }, [summaryData, filteredSessions]);
 
-  // Intensity composition of the range: time in each HR zone, the same zones
-  // split by session type, and the power-zone distribution. All of it comes
-  // from data that is already computed or from one cheap pass over the session
-  // histories; the power block stays empty while the FTP gate is shut.
+  // Komposisi intensitas rentang terpilih: waktu di tiap zona HR dan zona
+  // daya. Cukup satu lintasan atas zona yang sudah dihitung per sesi.
   const intensity = useMemo<IntensitySummary>(() => {
     const zoneSeconds = HR_ZONES.map(() => 0);
-    // Per bucket: session count plus its own zone seconds. Both are needed —
-    // a bucket whose sessions recorded no HR must still show up by name.
-    const buckets: Record<SessionTypeBucket, { sessions: number; zoneSeconds: number[] }> = {
-      easy: { sessions: 0, zoneSeconds: HR_ZONES.map(() => 0) },
-      moderate: { sessions: 0, zoneSeconds: HR_ZONES.map(() => 0) },
-      hard: { sessions: 0, zoneSeconds: HR_ZONES.map(() => 0) },
-    };
-    let recordedSeconds = 0;
 
     filteredSessions.forEach(session => {
-      recordedSeconds += session.duration || 0;
-
-      const bucket = getSessionTypeBucket(getWorkoutQuality(session, maxHr).label);
-      buckets[bucket].sessions += 1;
-
       calculateFullStats(session).zones.forEach((zone, index) => {
-        if (index >= zoneSeconds.length) return;
-        zoneSeconds[index] += zone.seconds;
-        buckets[bucket].zoneSeconds[index] += zone.seconds;
+        if (index < zoneSeconds.length) zoneSeconds[index] += zone.seconds;
       });
     });
 
-    // Zone boundaries are identical for every session of a render, so the first
-    // session supplies the absolute bpm ranges for the legend.
+    // Batas zona sama untuk semua sesi, jadi sesi pertama menyuplai rentang bpm.
     const zoneRanges = filteredSessions.length > 0 ? calculateFullStats(filteredSessions[0]).zones : [];
-    const buildZoneShares = (seconds: number[]): { zones: ZoneShare[]; countedSeconds: number } => {
-      const counted = seconds.reduce((total, value) => total + value, 0);
-      return {
-        countedSeconds: counted,
-        zones: seconds.map((value, index) => ({
-          label: `Z${index + 1}`,
-          range: zoneRanges[index]?.range ?? '',
-          seconds: value,
-          percent: counted > 0 ? Math.round((value / counted) * 100) : 0,
-          time: formatDuration(value),
-        })),
-      };
-    };
-
-    const overall = buildZoneShares(zoneSeconds);
-    const countedSeconds = overall.countedSeconds;
-    const zones = overall.zones;
-    const lastZone = zoneSeconds.length - 1;
-    const easySeconds = (zoneSeconds[0] ?? 0) + (zoneSeconds[1] ?? 0);
-    const hardSeconds = (zoneSeconds[lastZone - 1] ?? 0) + (zoneSeconds[lastZone] ?? 0);
-
-    const zoneByType: SessionTypeZones[] = SESSION_TYPE_BUCKETS
-      .map(type => ({
-        type,
-        sessions: buckets[type].sessions,
-        ...buildZoneShares(buckets[type].zoneSeconds),
-      }))
-      .filter(entry => entry.sessions > 0);
+    const countedSeconds = zoneSeconds.reduce((total, value) => total + value, 0);
+    const zones: ZoneShare[] = zoneSeconds.map((value, index) => ({
+      label: `Z${index + 1}`,
+      range: zoneRanges[index]?.range ?? '',
+      seconds: value,
+      percent: countedSeconds > 0 ? Math.round((value / countedSeconds) * 100) : 0,
+      time: formatDuration(value),
+    }));
 
     const power = summarizePowerZones(
       filteredSessions.map(session => ({ history: session.history || [], duration: session.duration || 0 })),
@@ -594,134 +485,19 @@ export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, weight = 0, bo
     return {
       zones,
       countedSeconds,
-      belowZoneSeconds: Math.max(0, recordedSeconds - countedSeconds),
-      easyShare: countedSeconds > 0 ? easySeconds / countedSeconds : 0,
-      hardShare: countedSeconds > 0 ? hardSeconds / countedSeconds : 0,
-      zoneByType,
       powerZones: power.zones,
       powerCountedSeconds: power.countedSeconds,
-      powerBelowZoneSeconds: power.belowZoneSeconds,
-      hasFtp: profileGate.hasFtp,
+      hasFtp,
     };
-  }, [filteredSessions, calculateFullStats, maxHr, ftp, profileGate]);
-
-  // 90 days of daily TRIMP ending today, for the fitness/fatigue model. Load
-  // guidance keeps its own 28-day window; this one is deliberately longer and,
-  // like the guidance, is independent of the selected summary range.
-  const loadTrend = useMemo(() => {
-    const endDate = new Date();
-    endDate.setDate(endDate.getDate() - offsetDays);
-    endDate.setHours(23, 59, 59, 999);
-
-    const startDate = new Date(endDate);
-    startDate.setDate(startDate.getDate() - (LOAD_TREND_DAYS - 1));
-    startDate.setHours(0, 0, 0, 0);
-
-    const dailyLoads = new Map<string, number>();
-    const cursor = new Date(startDate);
-    while (cursor <= endDate) {
-      dailyLoads.set(getLocalDateKey(cursor), 0);
-      cursor.setDate(cursor.getDate() + 1);
-    }
-
-    sessions.forEach(session => {
-      const sessionDate = new Date(session.date);
-      if (Number.isNaN(sessionDate.getTime()) || sessionDate < startDate || sessionDate > endDate) return;
-
-      const key = getLocalDateKey(sessionDate);
-      dailyLoads.set(key, (dailyLoads.get(key) || 0) + (calculateFullStats(session).trainingLoad.score || 0));
-    });
-
-    return calculateLoadTrend(Array.from(dailyLoads.values()));
-  }, [sessions, offsetDays, calculateFullStats]);
-
-  // Body-mass normalised metrics (W/kg, kcal/kg/h). Computed in its own pass so
-  // that a rider without a weight never pays for the calorie scan, and skipped
-  // entirely while the gate is shut: no per-kilogram figure is ever divided by
-  // an empty profile.
-  const bodyMetrics = useMemo(() => {
-    if (!profileGate.hasWeight) return null;
-
-    let totalSeconds = 0;
-    let totalCalories = 0;
-    // Session stats are the single source for average/peak power (the same
-    // values the session list and detail view show), so a W/kg figure can never
-    // contradict the watts printed next to it.
-    const bodySessions = filteredSessions.map(session => {
-      const duration = session.duration || 0;
-      totalSeconds += duration;
-      totalCalories += calculateFullStats(session).totalCalories || 0;
-      return {
-        avgPower: session.stats?.avgPower || 0,
-        maxPower: session.stats?.maxPower || 0,
-        duration,
-      };
-    });
-
-    return computeBodyMetrics({ sessions: bodySessions, totalSeconds, totalCalories, weightKg: weight });
-  }, [filteredSessions, calculateFullStats, profileGate.hasWeight, weight]);
-
-  // L2 payload: how much of the range is actually backed by data, the
-  // fitness/fatigue model, and the body-mass normalised metrics. Coverage and
-  // W/kg are range-scoped; the model is not.
-  const advanced = useMemo<AdvancedSummary>(() => {
-    let withHeartRate = 0;
-    let withPower = 0;
-    let withHrv = 0;
-
-    filteredSessions.forEach(session => {
-      if ((session.stats?.avgHr || 0) > 0) withHeartRate += 1;
-      if ((session.stats?.avgPower || 0) > 0) withPower += 1;
-      if (typeof session.stats?.hrvRmssd === 'number') withHrv += 1;
-    });
-
-    return {
-      coverage: {
-        sessions: filteredSessions.length,
-        withHeartRate,
-        withPower,
-        withHrr: globalSummary?.hrrSessions ?? 0,
-        withHrv,
-      },
-      loadTrend,
-      bodyMetrics,
-      hasWeight: profileGate.hasWeight,
-      // Trends come straight from the dated entries, independent of the range:
-      // they answer "am I changing?" rather than "what did this range do?".
-      bodyTrend: summarizeBodyTrend(bodyHistory),
-    };
-  }, [filteredSessions, globalSummary, loadTrend, bodyMetrics, profileGate, bodyHistory]);
+  }, [filteredSessions, calculateFullStats, ftp, hasFtp]);
 
   const summaryInsights = useMemo<SummaryInsights | null>(() => {
     if (filteredSessions.length === 0 || summaryData.length === 0) return null;
 
-    const sortedSessions = [...filteredSessions].sort((a, b) =>
-      new Date(a.date).getTime() - new Date(b.date).getTime()
-    );
-    const firstSession = sortedSessions[0];
-    const lastSession = sortedSessions[sortedSessions.length - 1];
-    const firstDate = new Date(firstSession.date);
-    const lastDate = new Date(lastSession.date);
-    const spanDays = Math.max(1, Math.round((lastDate.getTime() - firstDate.getTime()) / DAY_MS) + 1);
     const totalDistance = summaryData.reduce((acc, curr) => acc + curr.totalDistance, 0);
     const totalDuration = summaryData.reduce((acc, curr) => acc + curr.totalDuration, 0);
     const totalSessions = summaryData.reduce((acc, curr) => acc + curr.sessionCount, 0);
-    const activeDays = weeklyDailyData.filter(day => day.hasData);
-    const activeDayCount = activeDays.length;
-    const bestPeriod = summaryData.reduce((best, current) =>
-      current.totalDistance > best.totalDistance ? current : best
-    , summaryData[0]);
-
-    let longestStreak = 0;
-    let runningStreak = 0;
-    for (const day of weeklyDailyData) {
-      if (day.hasData) {
-        runningStreak += 1;
-        longestStreak = Math.max(longestStreak, runningStreak);
-      } else {
-        runningStreak = 0;
-      }
-    }
+    const activeDayCount = weeklyDailyData.filter(day => day.hasData).length;
 
     // Grace: today has not ended yet — when the last day is today without
     // data, count the streak from yesterday instead of breaking to 0.
@@ -739,19 +515,10 @@ export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, weight = 0, bo
     return {
       avgDistancePerSession: totalSessions > 0 ? (totalDistance / totalSessions).toFixed(1) : '0.0',
       avgDurationPerSession: totalSessions > 0 ? formatDuration(Math.round(totalDuration / totalSessions)) : '00:00',
-      bestPeriodLabel: bestPeriod.label,
-      bestPeriodDistance: bestPeriod.totalDistance.toFixed(1),
-      lastWorkoutLabel: lastDate.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' }),
       activeDaysLabel: t('{active}/{total} days', { active: activeDayCount, total: weeklyDailyData.length }),
       currentStreakLabel: t('{count} days', { count: currentStreak }),
-      longestStreakLabel: t('{count} days', { count: longestStreak }),
-      activeSpanLabel: spanDays >= 365
-        ? t('{count} years', { count: (spanDays / 365).toFixed(1) })
-        : spanDays >= 30
-          ? t('{count} months', { count: Math.round(spanDays / 30) })
-          : t('{count} days', { count: spanDays }),
     };
-  }, [filteredSessions, summaryData, weeklyDailyData, locale, t]);
+  }, [filteredSessions, summaryData, weeklyDailyData, t]);
 
   const comparisonSummary = useMemo<ComparisonSummary | null>(() => {
     const bounds = getPreviousRangeBounds(summaryRange, offsetDays);
@@ -895,12 +662,9 @@ export const useWorkoutHistoryData = ({ sessions, maxHr, ftp = 0, weight = 0, bo
     calculateFullStats,
     globalSummary,
     intensity,
-    advanced,
     normalizedChartData,
     summaryInsights,
     comparisonSummary,
-    trainingLoadMetrics,
-    weeklyDailyData,
-    loadRatioWeeklyData
+    trainingLoadMetrics
   };
 };

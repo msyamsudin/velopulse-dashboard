@@ -8,7 +8,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useWorkoutHistoryData } from '../hooks/useWorkoutHistoryData';
 import { HistoryList } from './history/HistoryList';
 import { HistorySummary } from './history/HistorySummary';
-import { RecordsOverview } from './history/RecordsOverview';
 import { HistoryDetail } from './history/HistoryDetail';
 import { SessionCharts } from './history/SessionCharts';
 import { Download, RefreshCw, Search, Upload, X, Trash2 } from 'lucide-react';
@@ -60,7 +59,7 @@ export const WorkoutHistory = ({
   const { toast, confirm, dismissToast } = useFeedback();
   const isCloudWorkspace = useIsCloudWorkspace();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'sessions' | 'charts' | 'summary' | 'records'>('sessions');
+  const [viewMode, setViewMode] = useState<'sessions' | 'charts' | 'summary'>('sessions');
   const [summaryPeriod, setSummaryPeriod] = useState<'yearly' | 'monthly' | 'weekly' | 'daily'>('daily');
   const [summaryRange, setSummaryRange] = useState<'7d' | '30d' | '90d' | '1y' | 'all'>('30d');
   const [weeklyMetric, setWeeklyMetric] = useState<'distance' | 'calories' | 'duration' | 'cadence' | 'trimp'>('distance');
@@ -171,12 +170,10 @@ export const WorkoutHistory = ({
 
   const summaryInputSessions = viewMode === 'summary' ? sessions : [];
 
-  const { calculateFullStats, globalSummary, intensity, advanced, normalizedChartData, summaryInsights, comparisonSummary, trainingLoadMetrics, weeklyDailyData, loadRatioWeeklyData } = useWorkoutHistoryData({
+  const { calculateFullStats, globalSummary, intensity, normalizedChartData, summaryInsights, comparisonSummary, trainingLoadMetrics } = useWorkoutHistoryData({
     sessions: summaryInputSessions,
     maxHr,
     ftp,
-    weight,
-    bodyHistory,
     summaryPeriod,
     summaryRange,
     weeklyMetric
@@ -376,7 +373,6 @@ export const WorkoutHistory = ({
                     { label: t('Sessions'), value: 'sessions' },
                     { label: t('Charts'), value: 'charts' },
                     { label: t('Summary'), value: 'summary' },
-                    { label: t('Records'), value: 'records' },
                   ]}
                   onChange={(value) => setViewMode(value as typeof viewMode)}
                 />
@@ -580,19 +576,11 @@ export const WorkoutHistory = ({
                   onSelectSession={setSelectedSessionId}
                 />
               </div>
-            ) : viewMode === 'records' ? (
-              <div className="flex-1 overflow-y-auto pb-8 custom-scrollbar">
-                <RecordsOverview
-                  sessions={sessions}
-                  onSelectSession={setSelectedSessionId}
-                />
-              </div>
             ) : (
               <div className="flex-1 overflow-y-auto pb-8 custom-scrollbar">
-                <HistorySummary 
+                <HistorySummary
                   globalSummary={globalSummary}
                   intensity={intensity}
-                  advanced={advanced}
                   summaryPeriod={summaryPeriod}
                   setSummaryPeriod={setSummaryPeriod}
                   summaryRange={summaryRange}
@@ -603,8 +591,6 @@ export const WorkoutHistory = ({
                   summaryInsights={summaryInsights}
                   comparisonSummary={comparisonSummary}
                   trainingLoadMetrics={trainingLoadMetrics}
-                  weeklyDailyData={weeklyDailyData}
-                  loadRatioWeeklyData={loadRatioWeeklyData}
                 />
               </div>
             )}

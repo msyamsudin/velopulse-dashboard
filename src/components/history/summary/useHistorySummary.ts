@@ -1,17 +1,12 @@
 import { useMemo } from 'react';
 import { useI18n } from '@/i18n';
-import type {
-  ComparisonSummary,
-  HistoryChartPoint,
-  MetricKey,
-  WeeklyLoadPoint,
-} from '@/lib/history-types';
+import type { HistoryChartPoint, MetricKey } from '@/lib/history-types';
 import type { TrainingLoadMetrics } from '@/lib/training-load';
 import { metricConfigByKey, type MetricOption, type SummaryPeriod, type SummaryRange } from './constants';
 import { formatChartMetric } from './format';
 
 export type HistoryChartDataPoint = HistoryChartPoint & {
-  /** Value as a percentage of the selected metric's peak (0–100). */
+  /** Nilai sebagai persentase dari puncak metrik terpilih (0–100). */
   scaledValue: number;
   showLabel: boolean;
 };
@@ -23,19 +18,11 @@ export interface AverageLine {
   config: MetricOption;
 }
 
-export interface LoadRatioDot {
-  color: string;
-  isPast: boolean;
-  isCurrent: boolean;
-}
-
 export interface UseHistorySummaryInput {
   summaryPeriod: SummaryPeriod;
   summaryRange: SummaryRange;
   weeklyMetric: MetricKey;
   normalizedChartData: HistoryChartPoint[];
-  loadRatioWeeklyData: WeeklyLoadPoint[];
-  comparisonSummary: ComparisonSummary | null;
   trainingLoadMetrics: TrainingLoadMetrics;
 }
 
@@ -46,8 +33,6 @@ export const useHistorySummary = (input: UseHistorySummaryInput) => {
     summaryRange,
     weeklyMetric,
     normalizedChartData,
-    loadRatioWeeklyData,
-    comparisonSummary,
     trainingLoadMetrics,
   } = input;
 
@@ -65,10 +50,7 @@ export const useHistorySummary = (input: UseHistorySummaryInput) => {
   const primaryMetric = weeklyMetric;
 
   const chartData = useMemo(() => {
-    // One metric at a time: every point is scaled against the peak of that
-    // metric. (The previous implementation filled a value for all five metrics
-    // regardless of selection, which meant the four unselected ones always read
-    // 100 — a trap for anyone re-enabling multi-metric charts.)
+    // Satu metrik sekaligus: tiap titik diskalakan terhadap puncak metrik itu.
     const maxMetricValue = Math.max(0.001, ...normalizedChartData.map(point => Number(point[primaryMetric]) || 0));
 
     return normalizedChartData.map((point, index) => {
@@ -139,11 +121,8 @@ export const useHistorySummary = (input: UseHistorySummaryInput) => {
         : summaryRange === '1y'
           ? '1 year'
           : 'all time');
-  // Training-load delta reused by the ratio delta badge in Load Guidance.
-  const trainingLoadDelta = comparisonSummary?.deltas.trimp;
+
   const loadRatio = trainingLoadMetrics.acuteChronicRatio;
-  const loadRatioValue = loadRatio ?? 0;
-  const loadRatioNeedle = Math.min(100, Math.max(0, (loadRatioValue / 2) * 100));
   const loadRatioStatus = loadRatio === null
     ? t('No baseline')
     : loadRatio < 0.8
@@ -153,35 +132,6 @@ export const useHistorySummary = (input: UseHistorySummaryInput) => {
         : loadRatio <= 1.5
           ? t('Elevated')
           : t('High');
-  const loadRatioDelta = trainingLoadDelta?.hasBaseline && typeof trainingLoadDelta.value === 'number'
-    ? `${trainingLoadDelta.direction === 'up' ? '+' : trainingLoadDelta.direction === 'down' ? '-' : ''}${Math.abs(trainingLoadDelta.value)}%`
-    : '--';
-  // Four rolling weeks (acute week last) over the same 28-day span the ratio
-  // uses, so the chart's last bar equals the acute load shown beside it.
-  const loadRatioChartData = loadRatioWeeklyData;
-  const loadRatioChartMax = Math.max(
-    ...loadRatioChartData.map(point => point.trimp),
-    trainingLoadMetrics.chronicLoad,
-    1
-  );
-  const loadRatioDotCount = 37;
-  const loadRatioActiveDot = Math.round((loadRatioNeedle / 100) * (loadRatioDotCount - 1));
-  const loadRatioDots: LoadRatioDot[] = Array.from({ length: loadRatioDotCount }, (_, index) => {
-    const progress = index / (loadRatioDotCount - 1);
-    const zoneColor = progress <= 0.4
-      ? '#5da8ff'
-      : progress <= 0.65
-        ? '#35f0bd'
-        : progress <= 0.75
-          ? '#f5c542'
-          : '#f05252';
-
-    return {
-      color: zoneColor,
-      isPast: loadRatio !== null && index <= loadRatioActiveDot,
-      isCurrent: loadRatio !== null && index === loadRatioActiveDot,
-    };
-  });
   const loadAnalysisSummary = loadRatio === null
     ? t('There is not enough baseline data yet.')
     : loadRatio < 0.8
@@ -191,24 +141,6 @@ export const useHistorySummary = (input: UseHistorySummaryInput) => {
         : loadRatio <= 1.5
           ? t('This week is above your usual load, so avoid another sharp increase.')
           : t('This week is much higher than your usual load, so recovery should be prioritized.');
-  const loadAnalysisDetail = loadRatio === null
-    ? t('Keep adding easy sessions so the app can build a reliable 3-week baseline.')
-    : loadRatio < 0.8
-      ? t('If you feel recovered, you can build gradually; avoid jumping straight into a very hard week.')
-      : loadRatio <= 1.3
-        ? t('The load is balanced. A controlled next session is more useful than chasing a bigger spike.')
-        : loadRatio <= 1.5
-          ? t('Your recent load is ramping up. Keep volume steady and watch sleep, soreness, and fatigue.')
-          : t('The recent load spike is large. Prefer rest or an easy session unless you feel clearly recovered.');
-  const loadAnalysisText = loadRatio === null
-    ? t('This week is {acute} TRIMP, but the usual-week baseline is still not stable.', {
-      acute: trainingLoadMetrics.acuteLoad,
-    })
-    : t('This week is {acute} TRIMP versus your usual {chronic} TRIMP, so your load ratio is {ratio}.', {
-      acute: trainingLoadMetrics.acuteLoad,
-      chronic: trainingLoadMetrics.chronicLoad,
-      ratio: loadRatio.toFixed(2),
-    });
 
   return {
     denseData,
@@ -226,12 +158,6 @@ export const useHistorySummary = (input: UseHistorySummaryInput) => {
     rangeLabel,
     loadRatio,
     loadRatioStatus,
-    loadRatioDelta,
-    loadRatioChartData,
-    loadRatioChartMax,
-    loadRatioDots,
     loadAnalysisSummary,
-    loadAnalysisDetail,
-    loadAnalysisText,
   };
 };

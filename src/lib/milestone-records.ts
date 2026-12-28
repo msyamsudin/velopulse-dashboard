@@ -20,17 +20,6 @@ export interface SessionMilestonesResult {
   hasAchievements: boolean;
 }
 
-export interface UpcomingMilestone {
-  type: 'session_count' | 'distance' | 'calories';
-  title: string;
-  current: number;
-  target: number;
-  remaining: number;
-  progressPercent: number;
-  unit: string;
-  icon: string;
-}
-
 const SESSION_COUNT_MILESTONES = [
   { count: 1, title: 'First Ride', subtitle: 'Welcome to the saddle!', tier: 'bronze' as const, icon: '🚴' },
   { count: 10, title: '10 Rides', subtitle: 'Consistency in motion', tier: 'bronze' as const, icon: '🔥' },
@@ -296,81 +285,3 @@ export const detectSessionAchievements = (
   };
 };
 
-/**
- * Calculates next upcoming milestones across session count, distance, and calories.
- */
-export const getUpcomingMilestones = (allSessions: WorkoutSession[]): UpcomingMilestone[] => {
-  const totalSessions = allSessions.length;
-  let totalKm = 0;
-  let totalKcal = 0;
-
-  for (const s of allSessions) {
-    const outcome = getSessionOutcome(s);
-    totalKm += outcome.distanceKm;
-    totalKcal += outcome.calories;
-  }
-
-  const upcoming: UpcomingMilestone[] = [];
-
-  // Next session count milestone
-  const nextSessionMilestone = SESSION_COUNT_MILESTONES.find(m => m.count > totalSessions);
-  if (nextSessionMilestone) {
-    const prevCount = SESSION_COUNT_MILESTONES.filter(m => m.count <= totalSessions).pop()?.count || 0;
-    const progressSpan = nextSessionMilestone.count - prevCount;
-    const currentProgress = totalSessions - prevCount;
-    const progressPercent = Math.min(Math.max(Math.round((currentProgress / progressSpan) * 100), 0), 100);
-
-    upcoming.push({
-      type: 'session_count',
-      title: nextSessionMilestone.title,
-      current: totalSessions,
-      target: nextSessionMilestone.count,
-      remaining: nextSessionMilestone.count - totalSessions,
-      progressPercent,
-      unit: 'rides',
-      icon: nextSessionMilestone.icon,
-    });
-  }
-
-  // Next distance milestone
-  const nextDistMilestone = DISTANCE_MILESTONES_KM.find(m => m.km > totalKm);
-  if (nextDistMilestone) {
-    const prevKm = DISTANCE_MILESTONES_KM.filter(m => m.km <= totalKm).pop()?.km || 0;
-    const progressSpan = nextDistMilestone.km - prevKm;
-    const currentProgress = totalKm - prevKm;
-    const progressPercent = Math.min(Math.max(Math.round((currentProgress / progressSpan) * 100), 0), 100);
-
-    upcoming.push({
-      type: 'distance',
-      title: nextDistMilestone.title,
-      current: Number(totalKm.toFixed(1)),
-      target: nextDistMilestone.km,
-      remaining: Number((nextDistMilestone.km - totalKm).toFixed(1)),
-      progressPercent,
-      unit: 'km',
-      icon: nextDistMilestone.icon,
-    });
-  }
-
-  // Next calorie milestone
-  const nextKcalMilestone = CALORIE_MILESTONES_KCAL.find(m => m.kcal > totalKcal);
-  if (nextKcalMilestone) {
-    const prevKcal = CALORIE_MILESTONES_KCAL.filter(m => m.kcal <= totalKcal).pop()?.kcal || 0;
-    const progressSpan = nextKcalMilestone.kcal - prevKcal;
-    const currentProgress = totalKcal - prevKcal;
-    const progressPercent = Math.min(Math.max(Math.round((currentProgress / progressSpan) * 100), 0), 100);
-
-    upcoming.push({
-      type: 'calories',
-      title: nextKcalMilestone.title,
-      current: Math.round(totalKcal),
-      target: nextKcalMilestone.kcal,
-      remaining: Math.round(nextKcalMilestone.kcal - totalKcal),
-      progressPercent,
-      unit: 'kcal',
-      icon: nextKcalMilestone.icon,
-    });
-  }
-
-  return upcoming;
-};

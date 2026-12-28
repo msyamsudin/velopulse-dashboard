@@ -1,24 +1,14 @@
-import { Activity, ChevronRight } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { useI18n } from '@/i18n';
-import type { GlobalSummary, WeeklyLoadPoint } from '@/lib/history-types';
+import type { GlobalSummary } from '@/lib/history-types';
 import type { TrainingLoadMetrics } from '@/lib/training-load';
-import { LoadRatioGauge } from './LoadRatioGauge';
-import { WeeklyLoadChart } from './WeeklyLoadChart';
 import { HeartRateRecovery } from './HeartRateRecovery';
-import type { LoadRatioDot } from './useHistorySummary';
 
 interface LoadGuidanceProps {
   trainingLoadMetrics: TrainingLoadMetrics;
   globalSummary: GlobalSummary;
   loadRatio: number | null;
   loadRatioStatus: string;
-  loadRatioDelta: string;
-  loadRatioDots: LoadRatioDot[];
-  loadRatioChartData: WeeklyLoadPoint[];
-  loadRatioChartMax: number;
-  loadAnalysisText: string;
-  loadAnalysisSummary: string;
-  loadAnalysisDetail: string;
 }
 
 const statusTone = (loadRatio: number | null) => {
@@ -36,30 +26,19 @@ const recommendationTone = (recommendation: TrainingLoadMetrics['recommendation'
 };
 
 /**
- * Block 3 of the Summary view: training load and recovery in one card.
- *
- * Everything that used to be repeated across six sub-panels now appears once —
- * the recommendation badge, the ratio (only inside the gauge), the week/usual
- * week pair, and the status badge. The long explanations, the practical
- * recommendation and the advanced signals live in the collapsed detail, so the
- * visible card answers "how hard was this week, and what next?" at a glance.
+ * Blok beban dan pemulihan: tiga angka inti (minggu ini, biasanya, target),
+ * status rasio beban, rekomendasi, dan baris HRR bila ada. Grafik beban
+ * mingguan dan panel detail panjang dihapus agar tetap ringkas.
  */
 export const LoadGuidance = ({
   trainingLoadMetrics,
   globalSummary,
   loadRatio,
   loadRatioStatus,
-  loadRatioDelta,
-  loadRatioDots,
-  loadRatioChartData,
-  loadRatioChartMax,
-  loadAnalysisText,
-  loadAnalysisSummary,
-  loadAnalysisDetail,
 }: LoadGuidanceProps) => {
   const { t } = useI18n();
   const { acuteLoad, chronicLoad } = trainingLoadMetrics;
-  // The band that keeps the acute:chronic ratio inside the balanced zone.
+  // Batas yang menjaga rasio beban mingguan tetap di zona seimbang.
   const targetLow = chronicLoad > 0 ? Math.round(chronicLoad * 0.8) : null;
   const targetHigh = chronicLoad > 0 ? Math.round(chronicLoad * 1.3) : null;
 
@@ -82,8 +61,16 @@ export const LoadGuidance = ({
             <Activity size={12} />
             {t('Load & recovery')}
           </div>
-          <div className="mt-1 text-[11px] font-mono uppercase tracking-[0.12em] text-vp-text/45">
-            {t('7-day load compared with a 3-week baseline')}
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 font-mono text-[10px] uppercase tracking-[0.12em] text-vp-text/45">
+            <span>{t('7-day load compared with a 3-week baseline')}</span>
+            {loadRatio !== null && (
+              <>
+                <span className="text-vp-text/20">·</span>
+                <span>
+                  {t('Load Ratio')} <b className="text-vp-text/75 tabular-nums">{loadRatio.toFixed(2)}</b>
+                </span>
+              </>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -108,63 +95,11 @@ export const LoadGuidance = ({
         ))}
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-vp-info/15 bg-vp-bg/20 px-4 py-3">
-          <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-vp-info">{t('Load Ratio')}</div>
-          <LoadRatioGauge
-            loadRatio={loadRatio}
-            loadRatioDelta={loadRatioDelta}
-            loadRatioDots={loadRatioDots}
-          />
-        </div>
-
-        <div className="overflow-hidden rounded-xl border border-vp-info/15 bg-vp-bg/20">
-          <WeeklyLoadChart
-            loadRatioChartData={loadRatioChartData}
-            loadRatioChartMax={loadRatioChartMax}
-            acuteLoad={acuteLoad}
-            chronicLoad={chronicLoad}
-          />
-        </div>
-      </div>
-
       {globalSummary.hrrSessions > 0 && (
         <div className="mt-3 rounded-xl border border-vp-positive/15 bg-vp-positive/5 px-4 py-2.5">
           <HeartRateRecovery globalSummary={globalSummary} />
         </div>
       )}
-
-      <details className="group mt-3 rounded-xl border border-vp-text/8 bg-vp-bg/20 px-4 py-3">
-        <summary className="vp-focus-ring flex cursor-pointer list-none items-center gap-2 text-[9px] font-mono uppercase tracking-[0.18em] text-vp-info">
-          <ChevronRight size={12} className="transition-transform group-open:rotate-90" />
-          {t('Load detail')}
-          <span className="tracking-[0.12em] text-vp-text/30">{t('Plain-language readout')}</span>
-        </summary>
-
-        <div className="mt-3 space-y-3">
-          <p className="text-sm leading-6 text-vp-text">
-            {loadAnalysisText} <span className="text-vp-text/70">{loadAnalysisSummary}</span>
-          </p>
-          <p className="border-t border-vp-text/6 pt-2 text-xs leading-5 text-vp-text/50">
-            {loadAnalysisDetail}
-          </p>
-          <p className="text-xs leading-5 text-vp-text/40">
-            {t('A ratio near 1.0 means this week is close to your usual load. Above 1.3 means the week is ramping up.')}
-          </p>
-
-          <div className="rounded-lg border border-vp-text/8 bg-vp-accent/[0.03] px-3 py-2.5">
-            <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-vp-info">
-              {t('Practical recommendation')}
-            </div>
-            <p className="mt-2 text-sm leading-6 text-vp-text/70">{t(trainingLoadMetrics.recommendationDetail)}</p>
-            <p className="mt-2 border-t border-vp-text/6 pt-2 text-[10px] leading-5 text-vp-text/40">
-              {t('Guidance is based only on recorded heart-rate load. Check your actual fatigue, sleep, soreness, illness, pain, and recovery before deciding how to train.')}
-            </p>
-          </div>
-
-          {/* Repetition risk and strain moved to the Advanced analysis panel. */}
-        </div>
-      </details>
     </section>
   );
 };

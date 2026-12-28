@@ -18,7 +18,6 @@ export interface TrainingLoadMetrics {
   strain: number;
   trainingDays: number;
   recommendation: 'Recovery' | 'Maintain' | 'Build';
-  recommendationDetail: string;
 }
 
 const getEdwardsZoneWeight = (heartRate: number, maxHr: number) => {
@@ -76,77 +75,6 @@ export const calculateEdwardsTrimp = (
 
 const roundOne = (value: number) => Math.round(value * 10) / 10;
 
-/** Window length for the fitness/fatigue model: 90 days of daily TRIMP. */
-export const LOAD_TREND_DAYS = 90;
-
-/** Training days needed before the fitness/fatigue model is worth trusting. */
-export const MIN_TREND_TRAINING_DAYS = 12;
-
-export interface LoadTrend {
-  /** Fitness: 42-day exponentially weighted average of daily load. */
-  ctl: number;
-  /** Fatigue: 7-day exponentially weighted average of daily load. */
-  atl: number;
-  /** Form: fitness minus fatigue. */
-  tsb: number;
-  ctlSeries: number[];
-  atlSeries: number[];
-  /** Days covered by the series (including rest days). */
-  days: number;
-  /** Days with load > 0. */
-  trainingDays: number;
-  /** False while the history is too short for the model to mean anything. */
-  established: boolean;
-}
-
-/**
- * Impulse-response model over chronological daily TRIMP totals.
- *
- * CTL (fitness) and ATL (fatigue) are exponentially weighted averages with
- * 42-day and 7-day time constants; TSB (form) is their difference. Both averages
- * are seeded with the mean of the first week instead of zero: seeding at zero
- * makes a rider with a perfectly steady load look 10% less fit than they are and
- * permanently "fatigued" for the first month.
- */
-export const calculateLoadTrend = (
-  dailyLoads: number[] = [],
-  ctlDays = 42,
-  atlDays = 7
-): LoadTrend => {
-  const loads = dailyLoads.map(load => (Number.isFinite(load) && load > 0 ? load : 0));
-  const seedWindow = Math.min(atlDays, loads.length);
-  const seed = seedWindow > 0
-    ? loads.slice(0, seedWindow).reduce((total, load) => total + load, 0) / seedWindow
-    : 0;
-
-  const ctlSeries: number[] = [];
-  const atlSeries: number[] = [];
-  let ctl = seed;
-  let atl = seed;
-
-  for (const load of loads) {
-    ctl += (load - ctl) / ctlDays;
-    atl += (load - atl) / atlDays;
-    ctlSeries.push(roundOne(ctl));
-    atlSeries.push(roundOne(atl));
-  }
-
-  const trainingDays = loads.filter(load => load > 0).length;
-  const lastCtl = ctlSeries[ctlSeries.length - 1] ?? 0;
-  const lastAtl = atlSeries[atlSeries.length - 1] ?? 0;
-
-  return {
-    ctl: lastCtl,
-    atl: lastAtl,
-    tsb: roundOne(lastCtl - lastAtl),
-    ctlSeries,
-    atlSeries,
-    days: loads.length,
-    trainingDays,
-    established: trainingDays >= MIN_TREND_TRAINING_DAYS,
-  };
-};
-
 /**
  * Calculates workload guidance from up to 28 chronological daily TRIMP totals.
  * Chronic load is the average weekly load of the 3 weeks BEFORE the current
@@ -171,22 +99,11 @@ export const calculateTrainingLoadMetrics = (dailyLoads: number[] = []): Trainin
   const trainingDays = padded.filter(load => load > 0).length;
 
   let recommendation: TrainingLoadMetrics['recommendation'] = 'Maintain';
-  let recommendationDetail = 'Recent load is close to your 3-week baseline. Keep the next session controlled.';
 
-  if (trainingDays < 4) {
+  if (trainingDays < 4 || acuteLoad === 0 || (acuteChronicRatio ?? 1) < 0.8) {
     recommendation = 'Build';
-    recommendationDetail = 'Not enough history for a stable baseline. Add easy sessions gradually.';
-  } else if (acuteLoad === 0) {
-    recommendation = 'Build';
-    recommendationDetail = 'No load was recorded in the last 7 days. Resume with an easy session.';
   } else if ((acuteChronicRatio ?? 0) > 1.5 || (monotony > 2 && (acuteChronicRatio ?? 0) >= 1)) {
     recommendation = 'Recovery';
-    recommendationDetail = 'Load is high or repetitive versus your baseline. Prefer rest or an easy session.';
-  } else if ((acuteChronicRatio ?? 1) < 0.8) {
-    recommendation = 'Build';
-    recommendationDetail = 'Recent load is below your baseline. Increase gradually only if you feel recovered.';
-  } else if ((acuteChronicRatio ?? 0) > 1.3) {
-    recommendationDetail = 'Load is rising above baseline. Maintain volume and avoid another sharp increase.';
   }
 
   return {
@@ -197,6 +114,5 @@ export const calculateTrainingLoadMetrics = (dailyLoads: number[] = []): Trainin
     strain: Math.round(strain),
     trainingDays,
     recommendation,
-    recommendationDetail,
   };
 };

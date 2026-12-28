@@ -23,25 +23,6 @@ export interface BodyHistoryEntry {
 
 export type BodyMetricKey = 'weight' | 'restingHr';
 
-export interface BodyMetricPoint {
-  date: string;
-  value: number;
-}
-
-export interface BodyMetricTrend {
-  first: BodyMetricPoint;
-  last: BodyMetricPoint;
-  /** last − first, 0 when only one entry carries the metric. */
-  delta: number;
-  /** Entries carrying this metric. */
-  count: number;
-}
-
-export interface BodyTrend {
-  weight: BodyMetricTrend | null;
-  restingHr: BodyMetricTrend | null;
-}
-
 export const BODY_HISTORY_STORAGE_KEY = 'velopulse-body-history';
 
 /** Roughly a decade of weekly entries; the oldest are dropped first. */
@@ -123,25 +104,6 @@ export const resolveBodyMetric = (
 
   return chosen[key] ?? null;
 };
-
-const buildTrend = (entries: BodyHistoryEntry[], key: BodyMetricKey): BodyMetricTrend | null => {
-  const dated = entries
-    .filter(entry => DATE_PATTERN.test(entry?.date ?? '') && isPositiveNumber(entry?.[key]))
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  if (dated.length === 0) return null;
-
-  const first = { date: dated[0].date, value: dated[0][key] as number };
-  const last = { date: dated[dated.length - 1].date, value: dated[dated.length - 1][key] as number };
-
-  return { first, last, delta: last.value - first.value, count: dated.length };
-};
-
-/** First/last/delta for both body metrics, or null per metric when never recorded. */
-export const summarizeBodyTrend = (entries: BodyHistoryEntry[] = []): BodyTrend => ({
-  weight: buildTrend(entries, 'weight'),
-  restingHr: buildTrend(entries, 'restingHr'),
-});
 
 /** Reads the stored history. Never throws: a corrupt entry is dropped. */
 export const readBodyHistory = (): BodyHistoryEntry[] => {

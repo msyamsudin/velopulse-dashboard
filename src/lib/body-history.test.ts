@@ -6,7 +6,6 @@ import {
   readBodyHistory,
   recordBodyEntry,
   resolveBodyMetric,
-  summarizeBodyTrend,
   type BodyHistoryEntry,
 } from './body-history';
 
@@ -86,33 +85,6 @@ describe('resolveBodyMetric', () => {
     expect(resolveBodyMetric(entries, '2026-09-15T08:00:00.000Z', 'restingHr')).toBe(52);
     expect(resolveBodyMetric([{ date: '2026-09-01', weight: 74 }], '2026-09-15T08:00:00.000Z', 'restingHr')).toBeNull();
     expect(resolveBodyMetric([], '2026-09-15T08:00:00.000Z', 'weight')).toBeNull();
-  });
-});
-
-describe('summarizeBodyTrend', () => {
-  it('reports first, last and delta per metric', () => {
-    const trend = summarizeBodyTrend([
-      { date: '2026-05-01', weight: 80, restingHr: 55 },
-      { date: '2026-07-01', weight: 77, restingHr: 52 },
-      { date: '2026-09-01', weight: 74, restingHr: 49 },
-    ]);
-
-    expect(trend.weight).toEqual({
-      first: { date: '2026-05-01', value: 80 },
-      last: { date: '2026-09-01', value: 74 },
-      delta: -6,
-      count: 3,
-    });
-    expect(trend.restingHr?.delta).toBe(-6);
-  });
-
-  it('describes a single entry as a flat trend and missing metrics as null', () => {
-    const trend = summarizeBodyTrend([{ date: '2026-05-01', weight: 80 }]);
-
-    expect(trend.weight?.delta).toBe(0);
-    expect(trend.weight?.count).toBe(1);
-    expect(trend.restingHr).toBeNull();
-    expect(summarizeBodyTrend([])).toEqual({ weight: null, restingHr: null });
   });
 });
 

@@ -821,8 +821,6 @@ const id: Record<string, string> = {
   'Could not save your FTP. Try again.': 'Gagal menyimpan FTP Anda. Coba lagi.',
   'Cancel this FTP test? The effort will not be saved.': 'Batalkan tes FTP ini? Effort-nya tidak akan disimpan.',
 
-  // Best-efforts curve (Fase 6.2). Window/split labels come from
-  // lib/best-efforts.ts and are rendered through t(effort.label).
   'Best efforts': 'Upaya terbaik',
   'Sustained windows and fastest splits in the record scope': 'Jendela daya bertahan dan split tercepat dalam cakupan rekor',
   'Sustained power': 'Daya bertahan',

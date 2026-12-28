@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectSessionAchievements, getUpcomingMilestones, sortSessionsAscending } from './milestone-records';
+import { detectSessionAchievements, sortSessionsAscending } from './milestone-records';
 import type { WorkoutSession } from '@/store/useWorkoutStore';
 
 const mockSession = (id: string, startTime: number, distance: number, duration: number, calories: number, avgPower = 150, maxPower = 250, avgHr = 140, hrrScore?: number): WorkoutSession => ({
@@ -79,16 +79,4 @@ describe('milestone-records', () => {
     expect(res2.personalRecords.some(pr => pr.id === 'pr_avg_power')).toBe(true);
   });
 
-  it('calculates upcoming milestones accurately', () => {
-    const s1 = mockSession('s1', 1000, 10000, 1200, 200);
-    const upcoming = getUpcomingMilestones([s1]);
-
-    const sessionCount = upcoming.find(u => u.type === 'session_count');
-    expect(sessionCount?.target).toBe(10);
-    expect(sessionCount?.remaining).toBe(9);
-
-    const dist = upcoming.find(u => u.type === 'distance');
-    expect(dist?.target).toBe(50);
-    expect(dist?.remaining).toBe(40);
-  });
 });
