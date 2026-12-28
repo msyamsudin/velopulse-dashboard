@@ -1,10 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Settings, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import { useResistancePlanStore } from '@/store/useResistancePlanStore';
 import { useI18n } from '@/i18n';
-import { Panel } from '../ui';
 
 const DEFAULT_VARIATIONS = [25, 50, 75, 25, 0, 50, 75, 50, 25, 0];
 const GUIDE_LINES = [25, 50, 75, 100];
@@ -33,50 +32,54 @@ export const ResistancePlanPanel = () => {
   const maxIndex = variations.indexOf(max);
 
   return (
-    <Panel
-      title={t('Resistance Plan')}
-      eyebrow={t('Resistance variation plan every 1 km to keep the workout interesting')}
-      action={<Settings size={18} className={enabled ? 'text-vp-accent' : 'text-vp-muted'} />}
-    >
-      <div className="flex items-center justify-between gap-3 pb-4">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          aria-label={t('Resistance plan')}
-          onClick={() => setEnabled(!enabled)}
-          className={`vp-focus-ring flex items-center gap-2 rounded-md border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors ${
-            enabled
-              ? 'border-vp-accent/30 bg-vp-accent/8 text-vp-accent'
-              : 'border-vp-border bg-vp-accent/[0.03] text-vp-muted hover:text-vp-text'
-          }`}
-        >
-          <span
-            className={`relative h-3.5 w-6 shrink-0 rounded-full transition-colors ${
-              enabled ? 'bg-vp-accent' : 'bg-vp-dim'
+    <section aria-label={t('Resistance Plan')} className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="vp-label">{t('Resistance Plan')}</div>
+          <p className="mt-2 max-w-xl text-xs leading-5 text-vp-muted">
+            {t('Resistance variation plan every 1 km to keep the workout interesting')}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-4">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            aria-label={t('Resistance plan')}
+            onClick={() => setEnabled(!enabled)}
+            className={`vp-focus-ring flex items-center gap-2 border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors ${
+              enabled
+                ? 'border-vp-accent/40 bg-vp-accent/10 text-vp-accent'
+                : 'border-vp-border text-vp-muted hover:text-vp-text'
             }`}
           >
             <span
-              className={`absolute top-0.5 size-2.5 rounded-full bg-vp-bg transition-all ${
-                enabled ? 'left-3' : 'left-0.5'
+              className={`relative h-3.5 w-6 shrink-0 transition-colors ${
+                enabled ? 'bg-vp-accent' : 'bg-vp-dim'
               }`}
-            />
-          </span>
-          {t(enabled ? 'Active' : 'Inactive')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="vp-focus-ring flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.14em] text-vp-muted hover:text-vp-text"
-        >
-          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          {t(expanded ? 'Hide' : 'Edit')}
-        </button>
+            >
+              <span
+                className={`absolute top-0.5 size-2.5 bg-vp-bg transition-all ${
+                  enabled ? 'left-3' : 'left-0.5'
+                }`}
+              />
+            </span>
+            {t(enabled ? 'Active' : 'Inactive')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="vp-focus-ring flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vp-muted transition-colors hover:text-vp-text"
+          >
+            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            {t(expanded ? 'Hide' : 'Edit')}
+          </button>
+        </div>
       </div>
 
       <div
-        className={`rounded-lg border border-vp-border bg-vp-accent/[0.025] p-3 transition-opacity ${
+        className={`mt-5 border border-vp-border p-3 transition-opacity ${
           enabled ? '' : 'opacity-60'
         }`}
       >
@@ -94,21 +97,21 @@ export const ResistancePlanPanel = () => {
                 key={i}
                 onMouseEnter={() => setActiveIndex(i)}
                 onMouseLeave={() => setActiveIndex(null)}
-                className="group relative flex h-full flex-1 items-end justify-center"
+                className="relative flex h-full flex-1 items-end justify-center"
               >
                 <div
-                  className={`pointer-events-none absolute -top-0.5 z-10 rounded border border-vp-border-strong bg-vp-bg/90 px-1 py-0.5 font-mono text-[8px] font-bold tabular-nums text-vp-resistance shadow-lg transition-opacity ${
+                  className={`pointer-events-none absolute -top-0.5 z-10 border border-vp-border-strong bg-vp-bg px-1 py-0.5 font-mono text-[8px] font-bold tabular-nums text-vp-resistance transition-opacity ${
                     activeIndex === i ? 'opacity-100' : 'opacity-0'
                   }`}
                 >
                   {val}%
                 </div>
                 <div
-                  className={`w-full rounded-t-sm transition-all duration-200 ${
+                  className={`w-full transition-all duration-200 ${
                     activeIndex === i && !expanded
-                      ? 'bg-gradient-to-t from-vp-resistance/40 to-vp-resistance ring-1 ring-vp-accent/70'
+                      ? 'bg-vp-resistance ring-1 ring-vp-accent'
                       : val > 0
-                        ? 'bg-gradient-to-t from-vp-resistance/40 to-vp-resistance'
+                        ? 'bg-vp-resistance'
                         : 'bg-vp-border'
                   }`}
                   style={{ height: `${Math.max(val, 2)}%` }}
@@ -131,7 +134,7 @@ export const ResistancePlanPanel = () => {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.14em] text-vp-muted">
+      <div className="mt-3 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-vp-muted">
         <span>
           {t('Average')} <span className="font-bold text-vp-text">{avg}%</span>
         </span>
@@ -168,13 +171,13 @@ export const ResistancePlanPanel = () => {
             </div>
           ))}
           <div className="flex items-center justify-between border-t border-vp-border pt-3">
-            <div className="text-[9px] font-mono uppercase tracking-[0.14em] text-vp-muted">
+            <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-vp-muted">
               {t('0–100% per km')}
             </div>
             <button
               type="button"
               onClick={handleReset}
-              className="vp-focus-ring flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.14em] text-vp-muted hover:text-vp-accent"
+              className="vp-focus-ring flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vp-muted hover:text-vp-accent"
             >
               <RotateCcw size={12} />
               {t('Reset')}
@@ -182,6 +185,6 @@ export const ResistancePlanPanel = () => {
           </div>
         </div>
       )}
-    </Panel>
+    </section>
   );
 };

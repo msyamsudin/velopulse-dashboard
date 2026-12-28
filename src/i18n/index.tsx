@@ -227,6 +227,8 @@ const id: Record<string, string> = {
   'Ready to ride': 'Siap bersepeda',
   'Partial tracking': 'Pelacakan sebagian',
   'Heart rate strap required': 'Strap detak jantung wajib',
+  'Before workout': 'Sebelum latihan',
+  'Start workout': 'Mulai latihan',
   'Connect your heart rate strap to start a workout.': 'Hubungkan strap detak jantung untuk memulai latihan.',
   'Heart rate is online. You can start without the bike.': 'Detak jantung aktif. Anda dapat memulai tanpa sepeda.',
   'All core sensors are online.': 'Semua sensor utama aktif.',
