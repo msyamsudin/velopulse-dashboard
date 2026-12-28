@@ -95,7 +95,7 @@ const PreRideRow = ({
     </>
   );
 
-  const rowClass = 'flex w-full items-center gap-4 border-b border-vp-border py-5 text-left last:border-b-0';
+  const rowClass = 'flex w-full items-center gap-4 border-b border-vp-border py-5 pr-5 text-left last:border-b-0 md:pr-6';
 
   return (
     <button
