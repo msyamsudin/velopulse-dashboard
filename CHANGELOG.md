@@ -5,6 +5,46 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0](https://github.com/msyamsudin/velopulse-dashboard/compare/v0.10.0...v0.11.0) (2026-12-28)
+
+
+### Features
+
+* **pre-ride:** sederhanakan layar pra-latihan dengan opsi F gelap ([ce83b0d](https://github.com/msyamsudin/velopulse-dashboard/commit/ce83b0d085eff43644b8e23cdeb5ad0139bb3441))
+* **pre-ride:** tambahkan cek HRV hanya dengan strap HR ([95136de](https://github.com/msyamsudin/velopulse-dashboard/commit/95136de96da153f26654c44406ee06016f64cf32))
+* **settings:** perluas peralihan ke konfigurasi .env Supabase ([2f5cd9c](https://github.com/msyamsudin/velopulse-dashboard/commit/2f5cd9ce61229e76714521af54a3a906f478dc29))
+* **settings:** tambahkan opsi pakai ulang konfigurasi .env setelah disconnect ([008c222](https://github.com/msyamsudin/velopulse-dashboard/commit/008c222dfc9461543e43b0206d3155fd38c7b237))
+* **settings:** uji koneksi konfigurasi aktif dan sembunyikan kolom manual saat .env dipakai ([6138d71](https://github.com/msyamsudin/velopulse-dashboard/commit/6138d71ef83429b8225a9924bd3f335ea758d3ca))
+* **startup:** sederhanakan alur awal dengan pilihan Cloud atau Lokal ([3d9632f](https://github.com/msyamsudin/velopulse-dashboard/commit/3d9632f80ed6e6c10b4a2ed51d605e07ec59ead7))
+* **startup:** wajibkan tes koneksi cloud dan tambahkan pilih ulang mode ([344650e](https://github.com/msyamsudin/velopulse-dashboard/commit/344650e4494e4af1febed2dc9daafb9dc29a8975))
+* **sync:** jadikan mode lokal bawaan dengan Supabase opsional ([18d6843](https://github.com/msyamsudin/velopulse-dashboard/commit/18d6843e721303eeadc312d73085ea4bd654c96c))
+* **ui:** pindahkan notifikasi simpan dan sinkronisasi ke toast bersama ([e3631e7](https://github.com/msyamsudin/velopulse-dashboard/commit/e3631e7efc230c4c690d0198f872374397bdd76f))
+* **ui:** satukan toast beranimasi dan dialog konfirmasi bertema ([8e849b4](https://github.com/msyamsudin/velopulse-dashboard/commit/8e849b4748b5000dc4333d6b00fb041a7042a825))
+* **workspace:** pisahkan data lokal dan tiap akun cloud ([167caa8](https://github.com/msyamsudin/velopulse-dashboard/commit/167caa8e702a75b5e2ff43fda5f0ccf15864b5f9))
+
+
+### Bug Fixes
+
+* **pre-ride:** beri jarak antara status perangkat dan tombol mulai ([a7d1f50](https://github.com/msyamsudin/velopulse-dashboard/commit/a7d1f503edaca0391c0a2535c9a16285824ac96b))
+* **supabase:** batalkan uji koneksi yang menggantung setelah 8 detik ([616bce7](https://github.com/msyamsudin/velopulse-dashboard/commit/616bce73b3097b6e0c2142cc8ea3be3e993f12ad))
+
+
+### Performance Improvements
+
+* **profile:** akses profil langsung dari klien ke Supabase ([601b436](https://github.com/msyamsudin/velopulse-dashboard/commit/601b436cb4d757e419fdfcc3ea58bbdb88e0b897))
+
+
+### Documentation
+
+* **readme:** jelaskan alur startup Cloud/Lokal dan tes koneksi ([e97b2c6](https://github.com/msyamsudin/velopulse-dashboard/commit/e97b2c6c55f8159fbb4303268a6664eb76270af2))
+* **readme:** jelaskan cara mengaktifkan lagi .env setelah Disconnect ([ce63d7f](https://github.com/msyamsudin/velopulse-dashboard/commit/ce63d7f157cc784be4f1443085fda7b32586e73c))
+
+
+### Code Refactoring
+
+* **config:** satukan validasi env Supabase ([aff02c1](https://github.com/msyamsudin/velopulse-dashboard/commit/aff02c10f595fe91d772eee269a811de1898776f))
+* **history:** sederhanakan Ringkasan dan hapus tab Rekor ([5e475a1](https://github.com/msyamsudin/velopulse-dashboard/commit/5e475a18b0275cc5bbd293d33863af67a8e7f090))
+
 ## [0.10.0](https://github.com/msyamsudin/velopulse-dashboard/compare/v0.9.0...v0.10.0) (2026-12-26)
 
 
