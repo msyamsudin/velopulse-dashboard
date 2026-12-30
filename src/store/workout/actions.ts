@@ -86,12 +86,9 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         const startTime = Date.now();
         const sDist = useBluetoothStore.getState().data.distance || 0;
         const sCal = useBluetoothStore.getState().data.calories || 0;
-        // Readiness is a pre-ride reading: capture it now, because HRV measured
-        // after the ride reflects the effort, not the state it started from.
-        const sHrv = useBluetoothStore.getState();
         // Origin of the data is frozen at start: stopping the demo mid-ride must
         // not turn a simulated session into a syncable one.
-        const simulated = sHrv.isSimulating;
+        const simulated = useBluetoothStore.getState().isSimulating;
         set({
           history: [],
           elapsed: 0,
@@ -105,8 +102,6 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           liveStatsTotals: EMPTY_LIVE_TOTALS,
           hrrScore: null,
           hrrClassification: null,
-          sessionHrvRmssd: sHrv.hrvRmssd,
-          sessionHrvReadiness: sHrv.hrvReadiness,
           isSimulatedSession: simulated,
           isRecording: true,
         });
@@ -267,7 +262,6 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         if (!isCurrent()) return;
 
         const computed = calculateLiveStats(history, get().hrrScore, get().hrrClassification);
-        const { sessionHrvRmssd, sessionHrvReadiness } = get();
         const stats = {
           avgHr: computed.stats.avgHr,
           maxHr: computed.stats.maxHr,
@@ -279,10 +273,7 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
           maxSpeed: computed.stats.maxSpeed,
           hrrScore: get().hrrScore !== null ? get().hrrScore! : undefined,
           hrrClassification: get().hrrClassification !== null ? get().hrrClassification! : undefined,
-          // Undefined (not null) so a session without a reading stays clean and
-          // the stats blob keeps syncing to the same JSON column as before.
-          hrvRmssd: sessionHrvRmssd ?? undefined,
-          hrvReadiness: sessionHrvReadiness ?? undefined,
+          // Cek HRV hanya untuk keputusan saat itu; tidak ditulis ke sesi baru.
           // Unrated stays undefined rather than 0: "no opinion" and "no effort"
           // must not look the same in the stored session.
           rpe: typeof rpe === 'number' && rpe > 0 ? rpe : undefined,
@@ -628,8 +619,6 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         isRecording: false,
         hrrScore: null,
         hrrClassification: null,
-        sessionHrvRmssd: null,
-        sessionHrvReadiness: null,
         isSimulatedSession: false,
         liveStats: EMPTY_LIVE_STATS,
         liveStatsTotals: EMPTY_LIVE_TOTALS
@@ -885,8 +874,6 @@ export const createWorkoutActions = (api: StoreApi<WorkoutState>): WorkoutAction
         sessionHistory: [],
         hrrScore: null,
         hrrClassification: null,
-        sessionHrvRmssd: null,
-        sessionHrvReadiness: null,
         isSimulatedSession: false,
         liveStats: EMPTY_LIVE_STATS,
         liveStatsTotals: EMPTY_LIVE_TOTALS,

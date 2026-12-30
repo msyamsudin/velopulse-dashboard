@@ -1,7 +1,30 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
+import type { HrvCheckEvaluation, HrvReferenceState } from '@/lib/hrv';
 import { HrvCheckModal, type HrvCheckModalProps } from './HrvCheckModal';
+
+const BUILDING_REFERENCE: HrvReferenceState = {
+  status: 'building',
+  reference: null,
+  sampleCount: 0,
+  requiredSamples: 3,
+};
+
+const BASE_RESULT: HrvCheckEvaluation = {
+  valid: true,
+  reason: null,
+  rmssd: 20,
+  reference: 50,
+  readiness: 'strained',
+  referenceStatus: 'ready',
+  sampleCount: 3,
+  requiredSamples: 3,
+  receivedCount: 45,
+  validIntervalCount: 45,
+  artifactCount: 0,
+  validDurationMs: 45_000,
+};
 
 const baseProps: HrvCheckModalProps = {
   status: 'intro',
@@ -10,6 +33,7 @@ const baseProps: HrvCheckModalProps = {
   currentHr: 0,
   liveRmssd: null,
   liveRrCount: 0,
+  reference: BUILDING_REFERENCE,
   hrConnected: true,
   onStart: vi.fn(),
   onConnectHr: vi.fn(),
@@ -39,11 +63,28 @@ describe('HrvCheckModal', () => {
     expect(screen.getByText('Heart rate strap only')).toBeInTheDocument();
     expect(screen.getByText('No stationary bike needed.')).toBeInTheDocument();
     expect(screen.getByText('No workout is recorded')).toBeInTheDocument();
+    expect(screen.getByText('Reference samples: 0/3')).toBeInTheDocument();
     expect(screen.getByText('Connect your heart rate strap to start the HRV check.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start check' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Connect HR strap' }));
     expect(onConnectHr).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the personal reference status on the intro screen', () => {
+    renderModal({
+      reference: { status: 'ready', reference: 52.4, sampleCount: 3, requiredSamples: 3 },
+    });
+    expect(screen.getByText('Reference: 52 ms')).toBeInTheDocument();
+  });
+
+  it('shows when the reference is stale on the intro screen', () => {
+    renderModal({
+      reference: { status: 'stale', reference: null, sampleCount: 3, requiredSamples: 3 },
+    });
+    expect(
+      screen.getByText('Your reference is stale. Take a fresh check to renew it.')
+    ).toBeInTheDocument();
   });
 
   it('starts the check when the HR strap is connected', () => {
@@ -75,7 +116,7 @@ describe('HrvCheckModal', () => {
   it('shows the body-condition status, RMSSD, and reference for a valid check', () => {
     const { onStart, onClose } = renderModal({
       status: 'result',
-      result: { valid: true, reason: null, rmssd: 20, reference: 50, readiness: 'strained' },
+      result: BASE_RESULT,
     });
 
     expect(screen.getByRole('heading', { name: 'Strained' })).toBeInTheDocument();
@@ -83,6 +124,7 @@ describe('HrvCheckModal', () => {
     expect(screen.getByText('Reference')).toBeInTheDocument();
     expect(screen.getByText('50 ms')).toBeInTheDocument();
     expect(screen.getByText('HRV is below your reference. Your body needs recovery.')).toBeInTheDocument();
+    expect(screen.getByText('Saved as a reference sample for future checks.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(onStart).toHaveBeenCalledTimes(1);
@@ -93,7 +135,14 @@ describe('HrvCheckModal', () => {
   it('shows RMSSD without a status when no reference exists yet', () => {
     renderModal({
       status: 'result',
-      result: { valid: true, reason: null, rmssd: 44, reference: null, readiness: null },
+      result: {
+        ...BASE_RESULT,
+        rmssd: 44,
+        reference: null,
+        readiness: null,
+        referenceStatus: 'building',
+        sampleCount: 2,
+      },
     });
 
     expect(screen.getByRole('heading', { name: 'Baseline not ready' })).toBeInTheDocument();
@@ -102,17 +151,50 @@ describe('HrvCheckModal', () => {
     expect(
       screen.getByText('RMSSD is recorded. Repeat the check a few times to build a personal reference.')
     ).toBeInTheDocument();
+    expect(screen.getByText('Saved as a reference sample for future checks.')).toBeInTheDocument();
+  });
+
+  it('explains a stale reference while still saving the valid sample', () => {
+    renderModal({
+      status: 'result',
+      result: {
+        ...BASE_RESULT,
+        rmssd: 44,
+        reference: null,
+        readiness: null,
+        referenceStatus: 'stale',
+      },
+    });
+
+    expect(screen.getByRole('heading', { name: 'Reference stale' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Your reference is stale. This result is saved as a fresh sample for your next check.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText('Saved as a reference sample for future checks.')).toBeInTheDocument();
   });
 
   it('explains a missing RR stream and offers a retry', () => {
     const { onStart } = renderModal({
       status: 'result',
-      result: { valid: false, reason: 'no-rr', rmssd: null, reference: null, readiness: null },
+      result: {
+        ...BASE_RESULT,
+        valid: false,
+        reason: 'no-rr',
+        rmssd: null,
+        reference: null,
+        readiness: null,
+        receivedCount: 0,
+        validIntervalCount: 0,
+        validDurationMs: 0,
+      },
     });
 
     expect(screen.getByRole('heading', { name: 'HRV not measured' })).toBeInTheDocument();
     expect(screen.getByText(/did not send RR intervals/)).toBeInTheDocument();
     expect(screen.queryByText('Reference')).not.toBeInTheDocument();
+    expect(screen.queryByText('Saved as a reference sample for future checks.')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onStart).toHaveBeenCalledTimes(1);
@@ -121,9 +203,48 @@ describe('HrvCheckModal', () => {
   it('explains insufficient HRV data', () => {
     renderModal({
       status: 'result',
-      result: { valid: false, reason: 'insufficient', rmssd: null, reference: null, readiness: null },
+      result: {
+        ...BASE_RESULT,
+        valid: false,
+        reason: 'insufficient',
+        rmssd: null,
+        reference: null,
+        readiness: null,
+      },
     });
 
     expect(screen.getByText(/Not enough heartbeat intervals/)).toBeInTheDocument();
+  });
+
+  it('explains noisy data', () => {
+    renderModal({
+      status: 'result',
+      result: {
+        ...BASE_RESULT,
+        valid: false,
+        reason: 'too-noisy',
+        rmssd: null,
+        reference: null,
+        readiness: null,
+      },
+    });
+
+    expect(screen.getByText(/Too much signal noise/)).toBeInTheDocument();
+  });
+
+  it('explains an interrupted check', () => {
+    renderModal({
+      status: 'result',
+      result: {
+        ...BASE_RESULT,
+        valid: false,
+        reason: 'interrupted',
+        rmssd: null,
+        reference: null,
+        readiness: null,
+      },
+    });
+
+    expect(screen.getByText(/disconnected during the check/)).toBeInTheDocument();
   });
 });

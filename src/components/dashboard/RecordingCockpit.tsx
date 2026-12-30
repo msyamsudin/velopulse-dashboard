@@ -69,18 +69,6 @@ interface MiniMetricCardProps {
 
 const clampPct = (value: number) => Math.min(100, Math.max(0, value));
 
-const HRV_READINESS_COLORS: Record<string, string> = {
-  strained: 'text-vp-danger',
-  balanced: 'text-vp-warning',
-  recovered: 'text-vp-positive',
-};
-
-const HRV_READINESS_LABELS: Record<string, string> = {
-  strained: 'Strained',
-  balanced: 'Balanced',
-  recovered: 'Recovered',
-};
-
 const HR_CARD_STYLE_FLAT: CSSProperties = {
   backgroundColor: '#0b0b0d',
   borderColor: '#1e1e22',
@@ -290,11 +278,7 @@ export const RecordingCockpit = ({
   const hrrInProgress = hrrStatus === 'buffer' || hrrStatus === 'measuring';
   const advisor = useResistanceAdvisor(currentData.distance || 0, currentData.resistance || 0);
   const planVariations = useResistancePlanStore(s => s.variations);
-  const hrvRmssd = useBluetoothStore(s => s.hrvRmssd);
-  const hrvReadiness = useBluetoothStore(s => s.hrvReadiness);
   const isSimulating = useBluetoothStore(s => s.isSimulating);
-  const hrvColor = hrvReadiness ? HRV_READINESS_COLORS[hrvReadiness] : 'text-vp-muted';
-  const hrvLabel = hrvReadiness ? HRV_READINESS_LABELS[hrvReadiness] : null;
 
   const wkg = userProfile.weight > 0 && power > 0 ? (power / userProfile.weight).toFixed(1) : '--';
   const ftpIntensityPct = userProfile.ftp > 0 && power > 0 ? Math.round((power / userProfile.ftp) * 100) : 0;
@@ -395,13 +379,6 @@ export const RecordingCockpit = ({
             </div>
           )}
 
-          {/* HRV RMSSD */}
-          {hrvRmssd !== null && (
-            <div className={`hidden md:flex items-center gap-1.5 rounded-lg border border-vp-border bg-vp-accent/[0.03] px-2.5 py-1 text-xs font-mono ${hrvColor}`}>
-              <Activity size={12} />
-              <span>{t('HRV')} {hrvRmssd}ms{hrvLabel ? ` (${t(hrvLabel)})` : ''}</span>
-            </div>
-          )}
         </div>
 
         {/* Right: Mode Switcher & Quick Actions */}

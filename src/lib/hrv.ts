@@ -2,14 +2,13 @@
  * HRV (heart-rate variability) helpers.
  *
  * The Bluetooth Heart Rate Measurement characteristic optionally carries
- * RR-intervals (time between successive heart beats, unit 1/1024 s). These are
- * currently the only source of HRV on a standard BLE strap, so we parse them,
- * derive RMSSD (root mean square of successive differences — the standard
- * time-domain HRV metric) and classify a simple daily readiness against a
- * rolling baseline.
+ * RR-intervals (time between successive heart beats, unit 1/1024 s). We parse
+ * them, validate a 60-second measurement window, derive RMSSD (root mean square
+ * of successive differences) and classify it against a personal reference.
+ *
+ * Modul ini murni: tidak membaca atau menulis penyimpanan. Pengumpulan sampel
+ * acuan ada di `hrv-baseline.ts`.
  */
-
-import { workspaceStorageKey } from './workspace';
 
 /** Parsed content of a Heart Rate Measurement notification. */
 export interface HeartRateMeasurement {
@@ -75,9 +74,8 @@ export const computeRmssd = (intervalsMs: number[], minCount = 5): number | null
 export type ReadinessLevel = 'strained' | 'balanced' | 'recovered';
 
 /**
- * i18n keys for the readiness levels. Single definition shared by the live
- * cockpit badge and the saved-session report, so the two cannot drift apart
- * (the same mistake the HRR classification made before lib/hrr.ts stored codes).
+ * i18n keys for the readiness levels. Single definition shared by the check
+ * modal and the saved-session report, so the two cannot drift apart.
  */
 export const HRV_READINESS_LABEL_KEYS: Record<ReadinessLevel, string> = {
   strained: 'Strained',
@@ -96,9 +94,8 @@ export const hrvReadinessLabelKey = (level: string | null | undefined): string |
 };
 
 /**
- * Classify live RMSSD against a personal baseline. The exact thresholds are
- * arbitrary; the important thing is they are relative to the rider's own
- * baseline, not absolute numbers.
+ * Classify live RMSSD against a personal reference. The thresholds are
+ * relative to the rider's own reference, not absolute numbers.
  */
 export const classifyReadiness = (rmssd: number, baseline: number): ReadinessLevel => {
   if (baseline <= 0) return 'balanced';
@@ -116,10 +113,6 @@ export const median = (values: number[]): number | null => {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 };
 
-/** Daily baseline = median of the day's RMSSD readings (null if too few). */
-export const finalizeDailyHrv = (readings: number[], minReadings = 5): number | null =>
-  readings.length < minReadings ? null : median(readings);
-
 /** Local date key in the user's timezone, e.g. "2026-08-16". */
 export const todayKey = (now = new Date()): string => {
   const y = now.getFullYear();
@@ -128,161 +121,268 @@ export const todayKey = (now = new Date()): string => {
   return `${y}-${m}-${d}`;
 };
 
-export interface HrvDaily {
-  /** Local date key (see todayKey). */
-  date: string;
-  /** RMSSD readings collected today (throttled). */
-  readings: number[];
-  /** Timestamp of the last recorded reading (throttle gate). */
-  lastTs: number;
-}
-
-const BASELINE_KEY = 'velopulse-hrv-baseline';
-const DAILY_KEY = 'velopulse-hrv-daily';
-
-/** Minimum gap between RMSSD readings stored for the daily baseline. */
-export const HRV_READING_INTERVAL_MS = 60_000;
-
-const readNumber = (key: string): number | null => {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(workspaceStorageKey(key));
-    if (raw === null) return null;
-    const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
-};
-
-export const loadHrvBaseline = (): number | null => readNumber(BASELINE_KEY);
-
-export const saveHrvBaseline = (baseline: number): void => {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(workspaceStorageKey(BASELINE_KEY), String(baseline));
-  } catch {
-    // storage unavailable (private mode / quota) — HRV just won't persist
-  }
-};
-
-export const loadHrvDaily = (): HrvDaily | null => {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(workspaceStorageKey(DAILY_KEY));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<HrvDaily>;
-    if (!parsed || typeof parsed.date !== 'string' || !Array.isArray(parsed.readings)) {
-      return null;
-    }
-    return {
-      date: parsed.date,
-      readings: parsed.readings.filter((r) => Number.isFinite(r)),
-      lastTs: typeof parsed.lastTs === 'number' ? parsed.lastTs : 0,
-    };
-  } catch {
-    return null;
-  }
-};
-
-export const saveHrvDaily = (daily: HrvDaily): void => {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(workspaceStorageKey(DAILY_KEY), JSON.stringify(daily));
-  } catch {
-    // ignore — persistence is best-effort
-  }
-};
-
-/**
- * Acuan klasifikasi HRV: baseline tersimpan bila ada, kalau tidak median
- * bacaan hari ini (provisional). Dipakai bersama oleh pencatatan live dan cek
- * HRV supaya keduanya tidak bisa berbeda acuan.
- */
-export const resolveHrvReference = (
-  baseline: number | null,
-  daily: HrvDaily | null,
-  now = new Date()
-): number | null => {
-  if (baseline !== null && baseline > 0) return baseline;
-  if (!daily || daily.date !== todayKey(now)) return null;
-  return finalizeDailyHrv(daily.readings);
-};
-
-/**
- * Record one live RMSSD reading for the day (throttled) and return the
- * current readiness classification:
- * - against yesterday's baseline once it exists,
- * - otherwise against today's running median (day-1 provisional).
- *
- * Returns null before enough readings exist. Side effects on localStorage are
- * intentional — this runs from a store action (notification handler), never
- * during render.
- */
-export const recordHrvReading = (rmssd: number, now = Date.now()): ReadinessLevel | null => {
-  const key = todayKey(new Date(now));
-  let daily = loadHrvDaily();
-
-  if (!daily || daily.date !== key) {
-    // New day: finalize the previous day into the baseline.
-    if (daily && daily.date !== key) {
-      const finalized = finalizeDailyHrv(daily.readings);
-      if (finalized !== null) saveHrvBaseline(finalized);
-    }
-    daily = { date: key, readings: [], lastTs: 0 };
-    saveHrvDaily(daily);
-  }
-
-  if (now - daily.lastTs >= HRV_READING_INTERVAL_MS) {
-    daily.readings = [...daily.readings, rmssd].slice(-60);
-    daily.lastTs = now;
-    saveHrvDaily(daily);
-  }
-
-  const reference = resolveHrvReference(loadHrvBaseline(), daily, new Date(now));
-  return reference !== null ? classifyReadiness(rmssd, reference) : null;
-};
-
 /** Durasi satu sesi cek HRV (detik). */
 export const HRV_CHECK_SECONDS = 60;
 
-/** Minimum RR-interval agar hasil cek dianggap cukup untuk dilaporkan. */
-export const HRV_CHECK_MIN_INTERVALS = 20;
+/** Rentang RR yang masih diterima sebagai detak jantung manusia (ms). */
+export const HRV_MIN_RR_MS = 300;
+export const HRV_MAX_RR_MS = 2000;
 
-export type HrvCheckReason = 'no-rr' | 'insufficient';
+/** Batas penyimpangan RR dari median lokal sebelum dianggap artefak. */
+export const HRV_OUTLIER_RATIO = 0.2;
+
+/** Jumlah tetangga kiri/kanan untuk menghitung median lokal. */
+export const HRV_LOCAL_MEDIAN_RADIUS = 3;
+
+/** Toleransi selisih waktu paket sebelum dianggap ada paket yang hilang. */
+export const HRV_PACKET_GAP_TOLERANCE_MS = 300;
+
+/** Ambang validitas pengukuran. */
+export const HRV_MIN_VALID_INTERVALS = 20;
+export const HRV_MIN_VALID_COVERAGE_MS = 40_000;
+export const HRV_MAX_ARTIFACT_RATIO = 0.2;
+
+export type HrvCheckReason = 'no-rr' | 'insufficient' | 'too-noisy' | 'interrupted';
+
+export type HrvReferenceStatus = 'building' | 'stale' | 'ready';
+
+export interface HrvReferenceState {
+  status: HrvReferenceStatus;
+  /** Median sampel hari-hari sebelumnya; null bila acuan belum siap atau basi. */
+  reference: number | null;
+  /** Jumlah sampel hari sebelumnya yang layak menjadi acuan (tanpa hari ini). */
+  sampleCount: number;
+  /** Jumlah minimal sampel sebelum acuan dianggap siap. */
+  requiredSamples: number;
+}
+
+/** Satu paket notifikasi RR dari strap: interval mentah + waktu kedatangan. */
+export interface HrvRrPacket {
+  /** Waktu paket diterima (ms epoch). */
+  receivedAt: number;
+  /** Interval RR mentah dalam milidetik. */
+  rrIntervalsMs: number[];
+}
+
+export interface HrvIntervalAnalysis {
+  /** Jumlah interval mentah yang diterima, termasuk yang ditolak. */
+  receivedCount: number;
+  /** Jumlah interval yang ditolak (di luar rentang, menyimpang, melintasi celah). */
+  artifactCount: number;
+  /** Jumlah interval valid yang lolos semua filter. */
+  validCount: number;
+  /** Total durasi interval valid (ms) — dasar cakupan waktu valid. */
+  validDurationMs: number;
+  /** Segmen interval valid yang berurutan tanpa artefak/celah di antaranya. */
+  segments: number[][];
+  validIntervals: number[];
+}
+
+/**
+ * Saring paket RR menjadi interval valid. Kesegaran data diukur dari waktu
+ * kedatangan paket dan jumlah interval di dalamnya: bila jarak antar paket
+ * lebih panjang dari total RR paket baru + toleransi, interval pertama paket
+ * itu dianggap melintasi celah paket dan dibuang.
+ */
+export const analyzeHrvPackets = (packets: HrvRrPacket[]): HrvIntervalAnalysis => {
+  interface Entry {
+    value: number;
+    inRange: boolean;
+    gapBefore: boolean;
+  }
+
+  const entries: Entry[] = [];
+  let receivedCount = 0;
+  let previousPacketAt: number | null = null;
+
+  for (const packet of packets) {
+    if (!packet || !Array.isArray(packet.rrIntervalsMs) || packet.rrIntervalsMs.length === 0) {
+      continue;
+    }
+
+    const spanMs = packet.rrIntervalsMs.reduce(
+      (sum, value) => (Number.isFinite(value) && value > 0 ? sum + value : sum),
+      0
+    );
+    const gapBeforePacket =
+      previousPacketAt !== null &&
+      packet.receivedAt - previousPacketAt > spanMs + HRV_PACKET_GAP_TOLERANCE_MS;
+    previousPacketAt = packet.receivedAt;
+
+    packet.rrIntervalsMs.forEach((rawValue, index) => {
+      receivedCount += 1;
+      const inRange =
+        Number.isFinite(rawValue) &&
+        rawValue >= HRV_MIN_RR_MS &&
+        rawValue <= HRV_MAX_RR_MS;
+      entries.push({
+        value: Number.isFinite(rawValue) ? rawValue : 0,
+        inRange,
+        gapBefore: index === 0 && gapBeforePacket,
+      });
+    });
+  }
+
+  // Kandidat yang lolos rentang dan bukan interval pertama setelah celah.
+  const candidateIndexes: number[] = [];
+  entries.forEach((entry, index) => {
+    if (entry.inRange && !entry.gapBefore) candidateIndexes.push(index);
+  });
+
+  const rejectedByOutlier = new Set<number>();
+  if (candidateIndexes.length >= 3) {
+    candidateIndexes.forEach((entryIndex, candidatePosition) => {
+      const from = Math.max(0, candidatePosition - HRV_LOCAL_MEDIAN_RADIUS);
+      const to = Math.min(
+        candidateIndexes.length,
+        candidatePosition + HRV_LOCAL_MEDIAN_RADIUS + 1
+      );
+      const localValues = candidateIndexes
+        .slice(from, to)
+        .map(index => entries[index].value);
+      const localMedian = median(localValues);
+      if (localMedian === null || localMedian <= 0) return;
+      const deviation = Math.abs(entries[entryIndex].value - localMedian);
+      if (deviation > localMedian * HRV_OUTLIER_RATIO) {
+        rejectedByOutlier.add(entryIndex);
+      }
+    });
+  }
+
+  const accepted: boolean[] = entries.map((entry, index) => {
+    if (!entry.inRange || entry.gapBefore) return false;
+    return !rejectedByOutlier.has(index);
+  });
+
+  const segments: number[][] = [];
+  let currentSegment: number[] = [];
+  entries.forEach((entry, index) => {
+    if (!accepted[index]) {
+      if (currentSegment.length > 0) {
+        segments.push(currentSegment);
+        currentSegment = [];
+      }
+      return;
+    }
+    currentSegment.push(entry.value);
+  });
+  if (currentSegment.length > 0) segments.push(currentSegment);
+
+  const validIntervals = segments.flat();
+  const validDurationMs = validIntervals.reduce((sum, value) => sum + value, 0);
+  const validCount = validIntervals.length;
+
+  return {
+    receivedCount,
+    artifactCount: receivedCount - validCount,
+    validCount,
+    validDurationMs,
+    segments,
+    validIntervals,
+  };
+};
+
+/**
+ * RMSSD dari beberapa segmen valid. Perbedaan hanya dihitung di dalam satu
+ * segmen supaya dua interval yang dipisahkan artefak/celah tidak dianggap
+ * berurutan.
+ */
+export const computeRmssdFromSegments = (
+  segments: number[][],
+  minCount = 5
+): number | null => {
+  let total = 0;
+  for (const segment of segments) total += segment.length;
+  if (total < minCount) return null;
+
+  let sumSq = 0;
+  let n = 0;
+  for (const segment of segments) {
+    for (let i = 1; i < segment.length; i++) {
+      const diff = segment[i] - segment[i - 1];
+      sumSq += diff * diff;
+      n++;
+    }
+  }
+  if (n === 0) return null;
+  return Math.sqrt(sumSq / n);
+};
 
 export interface HrvCheckEvaluation {
   valid: boolean;
   reason: HrvCheckReason | null;
   /** RMSSD hasil cek (ms, dibulatkan) atau null bila data tidak cukup. */
   rmssd: number | null;
-  /** Baseline tersimpan atau median hari ini (ms, dibulatkan). */
+  /** Acuan dari sampel hari sebelumnya (ms, dibulatkan) atau null. */
   reference: number | null;
   readiness: ReadinessLevel | null;
+  /** Status acuan sebelum sampel hari ini dimasukkan. */
+  referenceStatus: HrvReferenceStatus;
+  /** Jumlah sampel hari sebelumnya yang dipakai sebagai acuan. */
+  sampleCount: number;
+  requiredSamples: number;
+  receivedCount: number;
+  validIntervalCount: number;
+  artifactCount: number;
+  validDurationMs: number;
 }
 
 /**
- * Evaluasi hasil cek HRV dari jendela RR-interval yang sudah terkumpul.
- * Murni tanpa efek samping supaya ambang dan alasan kegagalan bisa diuji
- * terpisah dari timer dan UI.
+ * Evaluasi hasil cek HRV dari paket RR yang terkumpul selama jendela 60 detik.
+ * Murni tanpa efek samping supaya ambang, alasan kegagalan, dan klasifikasi
+ * bisa diuji terpisah dari timer, UI, dan penyimpanan.
  */
 export const evaluateHrvCheck = (
-  intervalsMs: number[],
-  baseline: number | null,
-  daily: HrvDaily | null,
-  now = new Date()
+  packets: HrvRrPacket[],
+  referenceState: HrvReferenceState,
+  options: { interrupted?: boolean } = {}
 ): HrvCheckEvaluation => {
-  const intervals = intervalsMs.filter((value) => Number.isFinite(value) && value > 0);
-  if (intervals.length === 0) {
-    return { valid: false, reason: 'no-rr', rmssd: null, reference: null, readiness: null };
+  const analysis = analyzeHrvPackets(packets);
+  const base = {
+    referenceStatus: referenceState.status,
+    sampleCount: referenceState.sampleCount,
+    requiredSamples: referenceState.requiredSamples,
+    receivedCount: analysis.receivedCount,
+    validIntervalCount: analysis.validCount,
+    artifactCount: analysis.artifactCount,
+    validDurationMs: analysis.validDurationMs,
+  };
+  const invalid = (reason: HrvCheckReason): HrvCheckEvaluation => ({
+    valid: false,
+    reason,
+    rmssd: null,
+    reference: null,
+    readiness: null,
+    ...base,
+  });
+
+  if (options.interrupted) return invalid('interrupted');
+  if (analysis.receivedCount === 0) return invalid('no-rr');
+
+  const artifactRatio = analysis.artifactCount / analysis.receivedCount;
+  if (
+    analysis.receivedCount >= HRV_MIN_VALID_INTERVALS &&
+    artifactRatio > HRV_MAX_ARTIFACT_RATIO
+  ) {
+    return invalid('too-noisy');
   }
 
-  const rmssdRaw = computeRmssd(intervals, HRV_CHECK_MIN_INTERVALS);
-  if (rmssdRaw === null) {
-    return { valid: false, reason: 'insufficient', rmssd: null, reference: null, readiness: null };
+  const rmssdRaw = computeRmssdFromSegments(
+    analysis.segments,
+    HRV_MIN_VALID_INTERVALS
+  );
+  if (
+    analysis.validCount < HRV_MIN_VALID_INTERVALS ||
+    analysis.validDurationMs < HRV_MIN_VALID_COVERAGE_MS ||
+    rmssdRaw === null
+  ) {
+    return invalid('insufficient');
   }
 
-  const referenceRaw = resolveHrvReference(baseline, daily, now);
+  const referenceRaw =
+    referenceState.reference !== null && referenceState.reference > 0
+      ? referenceState.reference
+      : null;
   const readiness = referenceRaw !== null ? classifyReadiness(rmssdRaw, referenceRaw) : null;
 
   return {
@@ -291,5 +391,6 @@ export const evaluateHrvCheck = (
     rmssd: Math.round(rmssdRaw),
     reference: referenceRaw !== null ? Math.round(referenceRaw) : null,
     readiness,
+    ...base,
   };
 };

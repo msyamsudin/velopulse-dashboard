@@ -7,7 +7,14 @@
  * ini tidak mendilusi pembandingnya sendiri.
  */
 
-import { median, todayKey } from './hrv';
+import {
+  evaluateHrvCheck,
+  median,
+  todayKey,
+  type HrvCheckEvaluation,
+  type HrvReferenceState,
+  type HrvRrPacket,
+} from './hrv';
 import { workspaceStorageKey } from './workspace';
 
 export const HRV_BASELINE_MAX_SAMPLES = 7;
@@ -16,6 +23,8 @@ export const HRV_BASELINE_MIN_SAMPLES = 3;
 export const HRV_BASELINE_STALE_DAYS = 14;
 export const HRV_SAMPLES_STORAGE_KEY = 'velopulse-hrv-samples';
 
+export type { HrvCheckReason, HrvReferenceState, HrvReferenceStatus } from './hrv';
+
 export interface HrvSample {
   /** Tanggal lokal pengukuran, format YYYY-MM-DD. */
   date: string;
@@ -23,16 +32,18 @@ export interface HrvSample {
   rmssd: number;
 }
 
-export type HrvReferenceStatus = 'building' | 'stale' | 'ready';
+export interface HrvBaselineSummary {
+  reference: HrvReferenceState;
+  /** Sampel yang sudah tercatat untuk tanggal hari ini, bila ada. */
+  todaySample: HrvSample | null;
+  samples: HrvSample[];
+}
 
-export interface HrvReferenceState {
-  status: HrvReferenceStatus;
-  /** Median sampel hari-hari sebelumnya; null bila acuan belum siap atau basi. */
-  reference: number | null;
-  /** Jumlah sampel hari sebelumnya yang layak menjadi acuan (tanpa hari ini). */
-  sampleCount: number;
-  /** Jumlah minimal sampel sebelum acuan dianggap siap. */
-  requiredSamples: number;
+export interface HrvCheckOutcome extends HrvCheckEvaluation {
+  /** True bila hasil valid dan sampel hari ini disimpan/diganti. */
+  recorded: boolean;
+  /** Buffer terbaru setelah operasi, dipakai untuk sinkronisasi cloud. */
+  samples: HrvSample[];
 }
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -126,6 +137,26 @@ export const resolveHrvReference = (raw: unknown, now = new Date()): HrvReferenc
 };
 
 /**
+ * Gabungkan sampel lokal dan remote. Tanggal yang hanya ada di salah satu
+ * sumber tetap dipertahankan; untuk tanggal yang sama, sampel lokal menang
+ * supaya hasil yang belum sempat tersinkron tidak tertimpa salinan lama.
+ */
+export const mergeHrvSamples = (
+  localRaw: unknown,
+  remoteRaw: unknown,
+  now = new Date()
+): HrvSample[] => {
+  const byDate = new Map<string, HrvSample>();
+  for (const sample of normalizeHrvSamples(remoteRaw, now)) {
+    byDate.set(sample.date, sample);
+  }
+  for (const sample of normalizeHrvSamples(localRaw, now)) {
+    byDate.set(sample.date, sample);
+  }
+  return normalizeHrvSamples([...byDate.values()], now);
+};
+
+/**
  * Masukkan satu sampel ke buffer: tanggal yang sama diganti, tanggal tidak sah
  * atau kedaluwarsa diabaikan, lalu buffer dipangkas ke 7 sampel terbaru.
  */
@@ -184,6 +215,16 @@ export const clearHrvSamples = (): void => {
   }
 };
 
+export const loadHrvBaselineSummary = (now = new Date()): HrvBaselineSummary => {
+  const samples = loadHrvSamples(now);
+  const today = todayKey(now);
+  return {
+    reference: resolveHrvReference(samples, now),
+    todaySample: samples.find(sample => sample.date === today) ?? null,
+    samples,
+  };
+};
+
 export interface CollectHrvSampleResult {
   reference: HrvReferenceState;
   samples: HrvSample[];
@@ -199,4 +240,30 @@ export const collectHrvSample = (rmssd: number, now = new Date()): CollectHrvSam
   const samples = addHrvSample(existing, { date: todayKey(now), rmssd }, now);
   saveHrvSamples(samples, now);
   return { reference, samples };
+};
+
+/**
+ * Selesaikan satu cek: evaluasi paket RR dan, hanya bila valid, simpan atau
+ * ganti sampel hari ini. Hasil tidak valid tidak menyentuh buffer sama sekali.
+ */
+export const completeHrvMeasurement = (
+  packets: HrvRrPacket[],
+  now = new Date(),
+  options: { interrupted?: boolean } = {}
+): HrvCheckOutcome => {
+  const existing = loadHrvSamples(now);
+  const referenceState = resolveHrvReference(existing, now);
+  const evaluation = evaluateHrvCheck(packets, referenceState, options);
+
+  if (!evaluation.valid || evaluation.rmssd === null) {
+    return { ...evaluation, recorded: false, samples: existing };
+  }
+
+  const samples = addHrvSample(
+    existing,
+    { date: todayKey(now), rmssd: evaluation.rmssd },
+    now
+  );
+  saveHrvSamples(samples, now);
+  return { ...evaluation, recorded: true, samples };
 };

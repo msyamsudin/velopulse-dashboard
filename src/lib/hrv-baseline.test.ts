@@ -3,6 +3,7 @@ import {
   addHrvSample,
   clearHrvSamples,
   collectHrvSample,
+  completeHrvMeasurement,
   HRV_BASELINE_MIN_SAMPLES,
   HRV_SAMPLES_STORAGE_KEY,
   loadHrvSamples,
@@ -302,5 +303,60 @@ describe('HRV sample storage', () => {
       requiredSamples: HRV_BASELINE_MIN_SAMPLES,
     });
     expect(first.samples).toEqual([sample('2026-08-16', 50)]);
+  });
+
+  it('completeHrvMeasurement records only valid checks and replaces same-day samples', () => {
+    const now = at(2026, 8, 16);
+    saveHrvSamples(
+      [
+        sample('2026-08-10', 48),
+        sample('2026-08-12', 52),
+        sample('2026-08-14', 56),
+      ],
+      now
+    );
+    const packets = Array.from({ length: 45 }, (_, index) => ({
+      receivedAt: index * 1000,
+      rrIntervalsMs: [index % 2 === 0 ? 1000 : 1020],
+    }));
+
+    const first = completeHrvMeasurement(packets, now);
+    expect(first.valid).toBe(true);
+    expect(first.recorded).toBe(true);
+    expect(first.reference).toBe(52);
+    expect(first.readiness).toBe('strained');
+    expect(first.samples).toHaveLength(4);
+    expect(first.samples[3]).toEqual(sample('2026-08-16', 20));
+
+    const secondPackets = Array.from({ length: 45 }, (_, index) => ({
+      receivedAt: index * 1000,
+      rrIntervalsMs: [index % 2 === 0 ? 1000 : 1050],
+    }));
+    const second = completeHrvMeasurement(secondPackets, now);
+    expect(second.recorded).toBe(true);
+    expect(second.samples).toHaveLength(4);
+    expect(second.samples[3]).toEqual(sample('2026-08-16', 50));
+  });
+
+  it('completeHrvMeasurement leaves the buffer untouched for invalid or interrupted checks', () => {
+    const now = at(2026, 8, 16);
+    const initial = [sample('2026-08-10', 48), sample('2026-08-14', 52)];
+    saveHrvSamples(initial, now);
+
+    const missing = completeHrvMeasurement([], now);
+    expect(missing.valid).toBe(false);
+    expect(missing.reason).toBe('no-rr');
+    expect(missing.recorded).toBe(false);
+    expect(loadHrvSamples(now)).toEqual(initial);
+
+    const packets = Array.from({ length: 45 }, (_, index) => ({
+      receivedAt: index * 1000,
+      rrIntervalsMs: [index % 2 === 0 ? 1000 : 1020],
+    }));
+    const interrupted = completeHrvMeasurement(packets, now, { interrupted: true });
+    expect(interrupted.valid).toBe(false);
+    expect(interrupted.reason).toBe('interrupted');
+    expect(interrupted.recorded).toBe(false);
+    expect(loadHrvSamples(now)).toEqual(initial);
   });
 });

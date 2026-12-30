@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { computeRmssd, parseHeartRateMeasurement, recordHrvReading, type ReadinessLevel } from '@/lib/hrv';
+import { parseHeartRateMeasurement } from '@/lib/hrv';
+import { publishHrvPacket } from '@/lib/hrv-capture';
 import {
   advanceSimulation,
   createSimulationState,
@@ -67,11 +68,6 @@ interface BluetoothState {
   // Wheel circumference in meters; 0 disables CSC speed estimation (needs profile setting)
   wheelCircumferenceM: number;
 
-  // HRV (from RR-intervals in the Heart Rate Measurement characteristic)
-  rrIntervals: number[];
-  hrvRmssd: number | null;
-  hrvReadiness: ReadinessLevel | null;
-
   // Actions
   addLog: (message: string) => void;
   setError: (error: string | null) => void;
@@ -114,13 +110,11 @@ const stopSimulationTimer = () => {
 const getCharacteristicValue = (event: Event): DataView | null =>
   (event.target as BluetoothRemoteGATTCharacteristic).value;
 
-/** RR-intervals kept for the live RMSSD window (~1 min at 1 interval/s). */
-const HRV_WINDOW_SIZE = 60;
-
 /**
- * Shared handler for Heart Rate Measurement notifications: parses HR +
- * RR-intervals, updates the rolling RMSSD window and the daily readiness
- * classification.
+ * Shared handler for Heart Rate Measurement notifications: parses HR and
+ * RR-intervals, updates the live heart-rate display, and forwards RR packets
+ * only to an active HRV check listener. Tidak ada buffer atau perhitungan HRV
+ * pasif saat strap sekadar tersambung.
  */
 const handleHeartRateValue = (value: DataView, set: BluetoothSetState, get: () => BluetoothState) => {
   const { heartRate, rrIntervalsMs } = parseHeartRateMeasurement(value);
@@ -129,23 +123,14 @@ const handleHeartRateValue = (value: DataView, set: BluetoothSetState, get: () =
   const now = Date.now();
   const prev = get();
 
-  const patch: Partial<BluetoothState> = {
+  set({
     data: { ...prev.data, heartRate },
     lastUpdate: { ...prev.lastUpdate, heartRate: now },
-  };
+  });
 
   if (rrIntervalsMs.length > 0) {
-    const rrIntervals = [...prev.rrIntervals, ...rrIntervalsMs].slice(-HRV_WINDOW_SIZE);
-    patch.rrIntervals = rrIntervals;
-
-    const rmssd = computeRmssd(rrIntervals);
-    if (rmssd !== null) {
-      patch.hrvRmssd = Math.round(rmssd);
-      patch.hrvReadiness = recordHrvReading(rmssd, now);
-    }
+    publishHrvPacket({ receivedAt: now, rrIntervalsMs });
   }
-
-  set(patch);
 };
 
 export const parseFtmsIndoorBikeData = (
@@ -483,9 +468,6 @@ export const useBluetoothStore = create<BluetoothState>((set, get) => ({
   hrConnected: false,
   bikeConnected: false,
   isSimulating: false,
-  rrIntervals: [],
-  hrvRmssd: null,
-  hrvReadiness: null,
   data: {},
   error: null,
   rawLogs: [],
@@ -558,9 +540,6 @@ export const useBluetoothStore = create<BluetoothState>((set, get) => ({
       bikeConnected: false, 
       isSimulating: false,
       data: {},
-      rrIntervals: [],
-      hrvRmssd: null,
-      hrvReadiness: null,
       cumulativeDistance: 0,
       cumulativeCalories: 0,
       lastRawDistance: 0,
@@ -597,9 +576,6 @@ export const useBluetoothStore = create<BluetoothState>((set, get) => ({
       lastRawDistance: 0,
       lastRawCalories: 0,
       distanceFromDevice: false,
-      rrIntervals: [],
-      hrvRmssd: null,
-      hrvReadiness: null,
       csc: emptyCsc()
     });
     addLog('Demo mode: simulated heart-rate strap and bike connected');
@@ -644,9 +620,6 @@ export const useBluetoothStore = create<BluetoothState>((set, get) => ({
       hrConnected: false,
       bikeConnected: false,
       data: {},
-      rrIntervals: [],
-      hrvRmssd: null,
-      hrvReadiness: null,
       cumulativeDistance: 0,
       cumulativeCalories: 0,
       lastRawDistance: 0,

@@ -1,17 +1,53 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analyzeHrvPackets,
   classifyReadiness,
   computeRmssd,
+  computeRmssdFromSegments,
   evaluateHrvCheck,
-  finalizeDailyHrv,
   hrvReadinessLabelKey,
   median,
   parseHeartRateMeasurement,
   todayKey,
+  type HrvReferenceState,
+  type HrvRrPacket,
 } from './hrv';
 
 const toDataView = (bytes: number[]): DataView =>
   new DataView(Uint8Array.from(bytes).buffer);
+
+const alternatingPackets = (variance: number, count = 45): HrvRrPacket[] =>
+  Array.from({ length: count }, (_, index) => ({
+    receivedAt: index * 1000,
+    rrIntervalsMs: [index % 2 === 0 ? 1000 : 1000 + variance],
+  }));
+
+const steadyPackets = (intervalMs: number, count: number): HrvRrPacket[] =>
+  Array.from({ length: count }, (_, index) => ({
+    receivedAt: index * intervalMs,
+    rrIntervalsMs: [intervalMs],
+  }));
+
+const REFERENCE_READY: HrvReferenceState = {
+  status: 'ready',
+  reference: 50,
+  sampleCount: 3,
+  requiredSamples: 3,
+};
+
+const REFERENCE_BUILDING: HrvReferenceState = {
+  status: 'building',
+  reference: null,
+  sampleCount: 2,
+  requiredSamples: 3,
+};
+
+const REFERENCE_STALE: HrvReferenceState = {
+  status: 'stale',
+  reference: null,
+  sampleCount: 3,
+  requiredSamples: 3,
+};
 
 describe('parseHeartRateMeasurement', () => {
   it('parses a minimal uint8 heart rate packet', () => {
@@ -113,16 +149,6 @@ describe('median', () => {
   });
 });
 
-describe('finalizeDailyHrv', () => {
-  it('returns the median when enough readings exist', () => {
-    expect(finalizeDailyHrv([40, 50, 60, 55, 45])).toBe(50);
-  });
-
-  it('returns null with too few readings', () => {
-    expect(finalizeDailyHrv([40, 50])).toBeNull();
-  });
-});
-
 describe('todayKey', () => {
   it('formats a local date as YYYY-MM-DD', () => {
     expect(todayKey(new Date(2026, 7, 16))).toBe('2026-08-16');
@@ -145,60 +171,136 @@ describe('hrvReadinessLabelKey', () => {
   });
 });
 
-describe('evaluateHrvCheck', () => {
-  const now = new Date(2026, 7, 16, 8, 0);
-  const alternating = (variance: number, count = 24) =>
-    Array.from({ length: count }, (_, index) => (index % 2 === 0 ? 1000 : 1000 + variance));
+describe('analyzeHrvPackets', () => {
+  it('rejects RR values below 300 ms or above 2000 ms', () => {
+    const analysis = analyzeHrvPackets([
+      { receivedAt: 0, rrIntervalsMs: [299, 300, 2000, 2001] },
+    ]);
 
+    expect(analysis.receivedCount).toBe(4);
+    expect(analysis.artifactCount).toBe(2);
+    expect(analysis.validIntervals).toEqual([300, 2000]);
+  });
+
+  it('rejects intervals that deviate more than 20% from the local median', () => {
+    const packets = Array.from({ length: 10 }, (_, index) => ({
+      receivedAt: index * 1000,
+      rrIntervalsMs: [index === 5 ? 1300 : 1000],
+    }));
+    const analysis = analyzeHrvPackets(packets);
+
+    expect(analysis.receivedCount).toBe(10);
+    expect(analysis.artifactCount).toBe(1);
+    expect(analysis.validCount).toBe(9);
+    expect(analysis.segments).toHaveLength(2);
+  });
+
+  it('drops the first interval of a packet that arrives after a gap', () => {
+    const analysis = analyzeHrvPackets([
+      { receivedAt: 0, rrIntervalsMs: [1000] },
+      { receivedAt: 5000, rrIntervalsMs: [1000] },
+      { receivedAt: 6000, rrIntervalsMs: [1000] },
+    ]);
+
+    expect(analysis.artifactCount).toBe(1);
+    expect(analysis.validCount).toBe(2);
+    expect(analysis.segments).toEqual([[1000], [1000]]);
+  });
+
+  it('computes RMSSD only inside contiguous valid segments', () => {
+    expect(computeRmssdFromSegments([[1000, 1100, 1000], [500, 600]])).toBe(100);
+    expect(computeRmssdFromSegments([[1000, 1100]], 3)).toBeNull();
+  });
+});
+
+describe('evaluateHrvCheck', () => {
   it('reports no RR data when the strap only sends heart rate', () => {
-    expect(evaluateHrvCheck([], 50, null, now)).toEqual({
+    expect(evaluateHrvCheck([], REFERENCE_BUILDING)).toMatchObject({
       valid: false,
       reason: 'no-rr',
       rmssd: null,
       reference: null,
       readiness: null,
+      referenceStatus: 'building',
+      sampleCount: 2,
+      requiredSamples: 3,
+      receivedCount: 0,
+      validIntervalCount: 0,
+      artifactCount: 0,
+      validDurationMs: 0,
     });
   });
 
   it('reports insufficient data below the minimum interval count', () => {
-    const result = evaluateHrvCheck(Array.from({ length: 10 }, () => 1000), 50, null, now);
+    const result = evaluateHrvCheck(steadyPackets(1000, 10), REFERENCE_READY);
     expect(result.valid).toBe(false);
     expect(result.reason).toBe('insufficient');
     expect(result.rmssd).toBeNull();
   });
 
-  it('classifies RMSSD against the stored baseline', () => {
-    expect(evaluateHrvCheck(alternating(20), 50, null, now)).toEqual({
+  it('reports insufficient data when valid intervals cover less than 40 seconds', () => {
+    const result = evaluateHrvCheck(steadyPackets(500, 45), REFERENCE_READY);
+    expect(result.valid).toBe(false);
+    expect(result.reason).toBe('insufficient');
+    expect(result.validIntervalCount).toBe(45);
+    expect(result.validDurationMs).toBe(22_500);
+  });
+
+  it('reports too-noisy when more than 20% of intervals are artifacts', () => {
+    const noisy = Array.from({ length: 45 }, (_, index) => ({
+      receivedAt: index * 1000,
+      rrIntervalsMs: [index % 3 === 0 ? 2500 : 1000],
+    }));
+    const result = evaluateHrvCheck(noisy, REFERENCE_READY);
+    expect(result.valid).toBe(false);
+    expect(result.reason).toBe('too-noisy');
+    expect(result.artifactCount).toBe(15);
+  });
+
+  it('reports interrupted and ignores buffered packets', () => {
+    const result = evaluateHrvCheck(alternatingPackets(20), REFERENCE_READY, {
+      interrupted: true,
+    });
+    expect(result.valid).toBe(false);
+    expect(result.reason).toBe('interrupted');
+    expect(result.rmssd).toBeNull();
+  });
+
+  it('classifies RMSSD against the reference from prior days', () => {
+    expect(evaluateHrvCheck(alternatingPackets(20), REFERENCE_READY)).toMatchObject({
       valid: true,
       reason: null,
       rmssd: 20,
       reference: 50,
       readiness: 'strained',
+      referenceStatus: 'ready',
+      sampleCount: 3,
     });
-    expect(evaluateHrvCheck(alternating(60), 50, null, now).readiness).toBe('recovered');
+    expect(evaluateHrvCheck(alternatingPackets(60), REFERENCE_READY).readiness).toBe('recovered');
+    expect(evaluateHrvCheck(alternatingPackets(50), REFERENCE_READY).readiness).toBe('balanced');
   });
 
-  it('uses today median as reference when no baseline is stored', () => {
-    const daily = {
-      date: todayKey(now),
-      readings: [40, 42, 44, 46, 48],
-      lastTs: now.getTime(),
-    };
-    expect(evaluateHrvCheck(alternating(40), null, daily, now)).toEqual({
+  it('returns a valid RMSSD without readiness while the reference is building', () => {
+    expect(evaluateHrvCheck(alternatingPackets(20), REFERENCE_BUILDING)).toMatchObject({
       valid: true,
       reason: null,
-      rmssd: 40,
-      reference: 44,
-      readiness: 'balanced',
+      rmssd: 20,
+      reference: null,
+      readiness: null,
+      referenceStatus: 'building',
+      sampleCount: 2,
+      requiredSamples: 3,
     });
   });
 
-  it('ignores a stale daily file and leaves readiness empty without a reference', () => {
-    const stale = { date: '2026-08-15', readings: [40, 42, 44, 46, 48], lastTs: 0 };
-    const result = evaluateHrvCheck(alternating(20), null, stale, now);
-    expect(result.valid).toBe(true);
-    expect(result.rmssd).toBe(20);
-    expect(result.reference).toBeNull();
-    expect(result.readiness).toBeNull();
+  it('returns a valid RMSSD without readiness when the reference is stale', () => {
+    expect(evaluateHrvCheck(alternatingPackets(20), REFERENCE_STALE)).toMatchObject({
+      valid: true,
+      reason: null,
+      rmssd: 20,
+      reference: null,
+      readiness: null,
+      referenceStatus: 'stale',
+    });
   });
 });

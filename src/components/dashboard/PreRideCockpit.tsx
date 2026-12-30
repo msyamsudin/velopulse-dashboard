@@ -8,22 +8,14 @@ import {
   Zap
 } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
-import { InlineNotice, StatusPill } from '../ui';
+import { InlineNotice } from '../ui';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { ResistancePlanPanel } from './ResistancePlanPanel';
 import { useI18n } from '@/i18n';
 import type { RiderProfile, TelemetrySnapshot } from '@/lib/cockpit-types';
-import { HRV_READINESS_LABEL_KEYS } from '@/lib/hrv';
 import { daysSinceLastWorkout } from '@/lib/last-workout';
 import { getProfileGate } from '@/lib/profile-gate';
-import { useBluetoothStore } from '@/store/useBluetoothStore';
 import type { WorkoutSession } from '@/store/useWorkoutStore';
-
-const HRV_READINESS_TONES: Record<string, 'danger' | 'warning' | 'ready'> = {
-  strained: 'danger',
-  balanced: 'warning',
-  recovered: 'ready',
-};
 
 const STATE_TONE_CLASS = {
   muted: 'text-vp-muted',
@@ -152,7 +144,6 @@ export const PreRideCockpit = ({
 }: PreRideCockpitProps) => {
   const { t } = useI18n();
   const { confirm } = useFeedback();
-  const hrvReadiness = useBluetoothStore((s) => s.hrvReadiness);
   const sensorCount = Number(hrConnected) + Number(bikeConnected);
   const hasSignal = Boolean(currentData.hr || currentData.cadence || currentData.power || currentData.speed);
   // Jeda latihan dihitung dari tanggal lokal: pengguna perlu tahu berapa hari
@@ -201,14 +192,6 @@ export const PreRideCockpit = ({
                 <span className={`size-1.5 rounded-full ${hasSignal ? 'bg-vp-accent' : 'bg-vp-dim'}`} />
                 {t(hasSignal ? 'Signal detected' : 'Waiting signal')}
               </span>
-              {hrvReadiness && (
-                <StatusPill
-                  label={`${t('HRV')} ${t(HRV_READINESS_LABEL_KEYS[hrvReadiness])}`}
-                  tone={HRV_READINESS_TONES[hrvReadiness]}
-                  icon={<Activity size={12} />}
-                  compact
-                />
-              )}
               <button
                 type="button"
                 onClick={onOpenHrvCheck}

@@ -5,6 +5,8 @@ import { useI18n } from '@/i18n';
 import {
   HRV_READINESS_LABEL_KEYS,
   type HrvCheckEvaluation,
+  type HrvCheckReason,
+  type HrvReferenceState,
   type ReadinessLevel,
 } from '@/lib/hrv';
 import type { HrvCheckStatus } from '@/hooks/useHrvCheck';
@@ -16,6 +18,7 @@ export interface HrvCheckModalProps {
   currentHr: number;
   liveRmssd: number | null;
   liveRrCount: number;
+  reference: HrvReferenceState;
   hrConnected: boolean;
   onStart: () => void;
   onConnectHr: () => void;
@@ -32,6 +35,13 @@ const READINESS_DESCRIPTION_KEYS: Record<ReadinessLevel, string> = {
   strained: 'HRV is below your reference. Your body needs recovery.',
   balanced: 'HRV is close to your reference. Your body condition is stable.',
   recovered: 'HRV is above your reference. Your body looks recovered.',
+};
+
+const FAILURE_DESCRIPTION_KEYS: Record<HrvCheckReason, string> = {
+  'no-rr': 'Your heart-rate strap did not send RR intervals. Use a strap that supports RR intervals.',
+  insufficient: 'Not enough heartbeat intervals were collected. Keep the strap on and try again.',
+  'too-noisy': 'Too much signal noise was detected. Sit still, check the strap contact, and try again.',
+  interrupted: 'The heart-rate strap disconnected during the check. Reconnect it and try again.',
 };
 
 const formatSeconds = (totalSeconds: number) => {
@@ -57,6 +67,7 @@ export const HrvCheckModal = ({
   currentHr,
   liveRmssd,
   liveRrCount,
+  reference,
   hrConnected,
   onStart,
   onConnectHr,
@@ -68,22 +79,34 @@ export const HrvCheckModal = ({
 
   const valid = result?.valid ?? false;
   const readiness = result?.readiness ?? null;
+  const referenceLabel = reference.status === 'building'
+    ? t('Reference samples: {count}/{required}', {
+        count: reference.sampleCount,
+        required: reference.requiredSamples,
+      })
+    : reference.status === 'stale'
+      ? t('Your reference is stale. Take a fresh check to renew it.')
+      : t('Reference: {value} ms', { value: Math.round(reference.reference ?? 0) });
   const heading = !result
     ? ''
     : !valid
       ? t('HRV not measured')
       : readiness
         ? t(HRV_READINESS_LABEL_KEYS[readiness])
-        : t('Baseline not ready');
+        : result.referenceStatus === 'stale'
+          ? t('Reference stale')
+          : t('Baseline not ready');
   const description = !result
     ? ''
     : !valid
-      ? result.reason === 'no-rr'
-        ? t('Your heart-rate strap did not send RR intervals. Use a strap that supports RR intervals.')
+      ? result.reason
+        ? t(FAILURE_DESCRIPTION_KEYS[result.reason])
         : t('Not enough heartbeat intervals were collected. Keep the strap on and try again.')
       : readiness
         ? t(READINESS_DESCRIPTION_KEYS[readiness])
-        : t('RMSSD is recorded. Repeat the check a few times to build a personal reference.');
+        : result.referenceStatus === 'stale'
+          ? t('Your reference is stale. This result is saved as a fresh sample for your next check.')
+          : t('RMSSD is recorded. Repeat the check a few times to build a personal reference.');
 
   const connectButton = (
     <button type="button" onClick={onConnectHr} className={PRIMARY_BUTTON_CLASS}>
@@ -149,12 +172,19 @@ export const HrvCheckModal = ({
                   </span>
                 </dd>
               </div>
-              <div className="flex items-baseline gap-4 py-3">
+              <div className="flex items-baseline gap-4 border-b border-vp-border py-3">
                 <dt className="flex w-20 shrink-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-vp-muted">
                   <Activity size={11} />
                   {t('Workout')}
                 </dt>
                 <dd className="min-w-0 text-sm text-vp-text">{t('No workout is recorded')}</dd>
+              </div>
+              <div className="flex items-baseline gap-4 py-3">
+                <dt className="flex w-20 shrink-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-vp-muted">
+                  <Activity size={11} />
+                  {t('Reference')}
+                </dt>
+                <dd className="min-w-0 text-sm text-vp-text">{referenceLabel}</dd>
               </div>
             </dl>
 
@@ -270,6 +300,12 @@ export const HrvCheckModal = ({
             )}
 
             <p className="mt-4 text-sm leading-6 text-vp-muted">{description}</p>
+
+            {valid && (
+              <p className="mt-3 text-xs leading-5 text-vp-dim">
+                {t('Saved as a reference sample for future checks.')}
+              </p>
+            )}
 
             <div className="mt-5 flex flex-col gap-2 sm:flex-row">
               {hrConnected ? (
