@@ -18,6 +18,7 @@ import {
 import { useSupabaseConfigRevision } from './useSupabaseConfig';
 import { useWorkspaceRevision } from './useWorkspace';
 import { getWorkspaceRevision } from '@/lib/workspace';
+import { syncHrvSamplesWithCloud } from '@/lib/hrv-sync';
 
 export interface ProfileLoadError {
   code: string;
@@ -133,6 +134,21 @@ export const useAppInitialization = () => {
   useEffect(() => {
     loadProfileFromCacheOrCloud();
   }, [loadProfileFromCacheOrCloud, authUserId, configRevision, workspaceRevision]);
+
+  // Sampel acuan HRV workspace cloud ditarik dan digabung saat workspace aktif
+  // supaya acuan tetap tersedia di perangkat lain. Workspace lokal hanya
+  // membaca cache perangkat ini.
+  useEffect(() => {
+    let cancelled = false;
+    syncHrvSamplesWithCloud().catch(err => {
+      if (!cancelled) {
+        console.warn('[HRV] Could not sync reference samples:', err);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authUserId, configRevision, workspaceRevision]);
 
   // State milik workspace sebelumnya tidak boleh terlihat walau hanya satu
   // render sebelum effect memuat workspace baru.

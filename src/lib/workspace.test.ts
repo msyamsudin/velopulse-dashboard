@@ -11,7 +11,11 @@ import {
   workspaceStorageKey,
 } from './workspace';
 import { BODY_HISTORY_STORAGE_KEY, readBodyHistory, recordBodyEntry } from './body-history';
-import { loadHrvBaseline, loadHrvDaily, saveHrvBaseline, saveHrvDaily } from './hrv';
+import {
+  HRV_SAMPLES_STORAGE_KEY,
+  loadHrvSamples,
+  saveHrvSamples,
+} from './hrv-baseline';
 
 describe('workspace identity and storage keys', () => {
   beforeEach(() => {
@@ -37,6 +41,9 @@ describe('workspace identity and storage keys', () => {
     );
     expect(workspaceStorageKey('velopulse_sessions', workspace)).toBe(
       'velopulse_cloud_project-a.supabase.co__user-1__sessions'
+    );
+    expect(workspaceStorageKey(HRV_SAMPLES_STORAGE_KEY, workspace)).toBe(
+      'velopulse_cloud_project-a.supabase.co__user-1__hrv-samples'
     );
     expect(isCloudWorkspaceStorageKey('velopulse_cloud_project-a.supabase.co__user-1__sessions')).toBe(true);
     expect(isCloudWorkspaceStorageKey('velopulse_sessions')).toBe(false);
@@ -83,45 +90,44 @@ describe('workspace-scoped body and HRV storage', () => {
     activateLocalWorkspace();
   });
 
-  it('maps existing legacy body and HRV keys to the local workspace', () => {
+  it('maps existing legacy body and local HRV sample keys to the local workspace', () => {
+    const now = new Date(2026, 4, 2, 8, 0);
     window.localStorage.setItem(
       BODY_HISTORY_STORAGE_KEY,
       JSON.stringify([{ date: '2026-05-01', weight: 80 }])
     );
-    window.localStorage.setItem('velopulse-hrv-baseline', '55');
     window.localStorage.setItem(
-      'velopulse-hrv-daily',
-      JSON.stringify({ date: '2026-05-01', readings: [50, 60], lastTs: 10 })
+      HRV_SAMPLES_STORAGE_KEY,
+      JSON.stringify([{ date: '2026-05-01', rmssd: 55 }])
     );
 
     expect(readBodyHistory()).toEqual([{ date: '2026-05-01', weight: 80 }]);
-    expect(loadHrvBaseline()).toBe(55);
-    expect(loadHrvDaily()?.date).toBe('2026-05-01');
+    expect(loadHrvSamples(now)).toEqual([{ date: '2026-05-01', rmssd: 55 }]);
   });
 
-  it('isolates cloud workspace body history and HRV from local data', () => {
+  it('isolates cloud workspace body history and HRV samples from local data', () => {
+    const now = new Date(2026, 5, 2, 8, 0);
     recordBodyEntry({ date: '2026-05-01', weight: 80 });
-    saveHrvBaseline(55);
-    saveHrvDaily({ date: '2026-05-01', readings: [50, 60], lastTs: 10 });
+    saveHrvSamples([{ date: '2026-05-20', rmssd: 55 }], now);
 
     activateCloudWorkspace('user-1', 'https://project-a.supabase.co');
     expect(readBodyHistory()).toEqual([]);
-    expect(loadHrvBaseline()).toBeNull();
-    expect(loadHrvDaily()).toBeNull();
+    expect(loadHrvSamples(now)).toEqual([]);
 
     recordBodyEntry({ date: '2026-06-01', weight: 72 });
-    saveHrvBaseline(48);
-    saveHrvDaily({ date: '2026-06-01', readings: [45, 51], lastTs: 20 });
+    saveHrvSamples([{ date: '2026-06-01', rmssd: 48 }], now);
 
     expect(readBodyHistory()).toEqual([{ date: '2026-06-01', weight: 72 }]);
-    expect(loadHrvBaseline()).toBe(48);
+    expect(loadHrvSamples(now)).toEqual([{ date: '2026-06-01', rmssd: 48 }]);
     expect(window.localStorage.getItem(
       workspaceStorageKey(BODY_HISTORY_STORAGE_KEY, getActiveWorkspace())
+    )).toContain('2026-06-01');
+    expect(window.localStorage.getItem(
+      workspaceStorageKey(HRV_SAMPLES_STORAGE_KEY, getActiveWorkspace())
     )).toContain('2026-06-01');
 
     activateLocalWorkspace();
     expect(readBodyHistory()).toEqual([{ date: '2026-05-01', weight: 80 }]);
-    expect(loadHrvBaseline()).toBe(55);
-    expect(loadHrvDaily()?.date).toBe('2026-05-01');
+    expect(loadHrvSamples(now)).toEqual([{ date: '2026-05-20', rmssd: 55 }]);
   });
 });

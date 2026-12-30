@@ -7,7 +7,6 @@ import {
 } from '@/lib/workspace';
 import { SESSION_HISTORY_STORAGE_KEY } from './workout/constants';
 import type { WorkoutSession } from './workout/types';
-import { useBluetoothStore } from './useBluetoothStore';
 import { useWorkoutStore } from './useWorkoutStore';
 import { ensureWorkspaceStoreSync } from './workspaceSync';
 
@@ -35,11 +34,6 @@ describe('workspace store sync', () => {
     window.localStorage.clear();
     activateLocalWorkspace();
     useWorkoutStore.getState().resetLocalWorkoutState();
-    useBluetoothStore.setState({
-      rrIntervals: [800, 820],
-      hrvRmssd: 55,
-      hrvReadiness: 'balanced',
-    });
     ensureWorkspaceStoreSync();
   });
 
@@ -48,7 +42,7 @@ describe('workspace store sync', () => {
     window.localStorage.clear();
   });
 
-  it('resets live HRV state and loads the target workspace on switch', () => {
+  it('resets in-memory workout state and loads the target workspace on switch', () => {
     const localSession = makeSession('local-1', 1_000);
     const cloudSession = makeSession('cloud-1', 2_000);
     const cloudWorkspace = createCloudWorkspace('user-1', 'https://project-a.supabase.co');
@@ -66,9 +60,5 @@ describe('workspace store sync', () => {
 
     expect(useWorkoutStore.getState().sessionHistory.map(session => session.id))
       .toEqual(['cloud-1']);
-    const bluetooth = useBluetoothStore.getState();
-    expect(bluetooth.rrIntervals).toEqual([]);
-    expect(bluetooth.hrvRmssd).toBeNull();
-    expect(bluetooth.hrvReadiness).toBeNull();
   });
 });

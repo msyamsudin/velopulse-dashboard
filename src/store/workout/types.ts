@@ -37,9 +37,9 @@ export interface WorkoutSession {
     hrrScore?: number;
     hrrClassification?: string;
     /**
-     * Pre-ride HRV reading, captured when the session started (not at save
-     * time — post-exercise RMSSD is depressed and would misreport readiness).
-     * Absent on sessions recorded before this existed or without a strap.
+     * Sisa HRV pra-latihan dari sesi lama yang masih tersimpan. Sesi baru tidak
+     * lagi menulis field ini karena cek HRV hanya untuk keputusan saat itu dan
+     * tidak disimpan sebagai riwayat latihan.
      */
     hrvRmssd?: number;
     hrvReadiness?: ReadinessLevel;
@@ -158,9 +158,6 @@ export interface WorkoutStateFields {
   sessionHistory: WorkoutSession[];
   hrrScore: number | null;
   hrrClassification: string | null;
-  /** HRV captured when the current session started; saved into its stats. */
-  sessionHrvRmssd: number | null;
-  sessionHrvReadiness: ReadinessLevel | null;
   /**
    * True bila sesi yang sedang berjalan dimulai dari simulator demo. Dibekukan
    * saat sesi mulai: menghentikan demo di tengah ride tidak mengubah asal data
