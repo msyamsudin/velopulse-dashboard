@@ -26,6 +26,7 @@ const HRV_SAMPLES_TABLE = 'hrv_samples';
 interface HrvSampleRow {
   sample_date: string;
   rmssd: number | string;
+  updated_at?: string | null;
 }
 
 /** Batas tanggal paling lama yang masih relevan untuk acuan (YYYY-MM-DD lokal). */
@@ -39,10 +40,16 @@ export const hrvSampleCutoffDate = (now = new Date()): string => {
 };
 
 export const mapHrvSampleRows = (rows: HrvSampleRow[] | null | undefined): HrvSample[] =>
-  (rows ?? []).map(row => ({
-    date: String(row.sample_date),
-    rmssd: Number(row.rmssd),
-  }));
+  (rows ?? []).map(row => {
+    const sample: HrvSample = {
+      date: String(row.sample_date),
+      rmssd: Number(row.rmssd),
+    };
+    if (typeof row.updated_at === 'string' && Number.isFinite(new Date(row.updated_at).getTime())) {
+      sample.updatedAt = row.updated_at;
+    }
+    return sample;
+  });
 
 const fetchRemoteSamples = async (
   client: SupabaseClient,
@@ -51,7 +58,7 @@ const fetchRemoteSamples = async (
 ): Promise<HrvSample[]> => {
   const { data, error } = await client
     .from(HRV_SAMPLES_TABLE)
-    .select('sample_date, rmssd')
+    .select('sample_date, rmssd, updated_at')
     .eq('user_id', userId)
     .gte('sample_date', hrvSampleCutoffDate(now))
     .order('sample_date', { ascending: false })
@@ -104,7 +111,7 @@ export const pushHrvSamplesToCloud = async (
         user_id: userId,
         sample_date: sample.date,
         rmssd: sample.rmssd,
-        updated_at: now.toISOString(),
+        updated_at: sample.updatedAt ?? now.toISOString(),
       })),
       { onConflict: 'user_id,sample_date' }
     );

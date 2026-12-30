@@ -57,6 +57,7 @@ describe('useHrvCheck', () => {
     useBluetoothStore.setState({
       hrConnected: false,
       bikeConnected: false,
+      isSimulating: false,
       data: { heartRate: 0 },
     });
     useWorkoutStore.setState({
@@ -117,10 +118,49 @@ describe('useHrvCheck', () => {
       validDurationMs: 45_440,
       recorded: true,
     });
+    const finishedAt = new Date(NOW.getTime() + 60_000).toISOString();
     expect(loadHrvSamples(NOW)).toEqual([
       ...priorSamples,
-      { date: '2026-08-16', rmssd: 20 },
+      { date: '2026-08-16', rmssd: 20, updatedAt: finishedAt },
     ]);
+    expect(result.current.todaySample).toEqual({
+      date: '2026-08-16',
+      rmssd: 20,
+      updatedAt: finishedAt,
+    });
+  });
+
+  it('exposes an existing sample from today before a replace check', () => {
+    saveHrvSamples(
+      [...priorSamples, { date: '2026-08-16', rmssd: 44 }],
+      NOW
+    );
+    const { result } = renderHook(() => useHrvCheck());
+
+    act(() => result.current.open());
+    expect(result.current.todaySample).toEqual({ date: '2026-08-16', rmssd: 44 });
+  });
+
+  it('evaluates demo mode without saving to the real reference buffer', () => {
+    saveHrvSamples(priorSamples, NOW);
+    useBluetoothStore.setState({ hrConnected: true, isSimulating: true });
+    const { result } = renderHook(() => useHrvCheck());
+
+    act(() => result.current.open());
+    expect(result.current.demoMode).toBe(true);
+    act(() => result.current.start());
+    measure(20);
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+
+    expect(result.current.result).toMatchObject({
+      valid: true,
+      rmssd: 20,
+      recorded: false,
+      samples: priorSamples,
+    });
+    expect(loadHrvSamples(NOW)).toEqual(priorSamples);
   });
 
   it('collects a sample without any workout when no session exists', () => {

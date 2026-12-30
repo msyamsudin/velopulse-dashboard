@@ -651,6 +651,8 @@ export default function App() {
         liveRmssd={hrvCheck.liveRmssd}
         liveRrCount={hrvCheck.liveRrCount}
         reference={hrvCheck.reference}
+        todaySample={hrvCheck.todaySample}
+        demoMode={hrvCheck.demoMode}
         protocolBlockedMinutes={
           hrvCheck.protocol.blocked ? hrvCheck.protocol.minutesRemaining : 0
         }

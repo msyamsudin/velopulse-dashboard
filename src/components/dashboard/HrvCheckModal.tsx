@@ -4,21 +4,23 @@ import { Activity, Heart, Play, Timer, X } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import {
   HRV_READINESS_LABEL_KEYS,
-  type HrvCheckEvaluation,
   type HrvCheckReason,
   type HrvReferenceState,
   type ReadinessLevel,
 } from '@/lib/hrv';
+import type { HrvCheckOutcome, HrvSample } from '@/lib/hrv-baseline';
 import type { HrvCheckStatus } from '@/hooks/useHrvCheck';
 
 export interface HrvCheckModalProps {
   status: HrvCheckStatus;
   remaining: number;
-  result: HrvCheckEvaluation | null;
+  result: HrvCheckOutcome | null;
   currentHr: number;
   liveRmssd: number | null;
   liveRrCount: number;
   reference: HrvReferenceState;
+  todaySample: HrvSample | null;
+  demoMode: boolean;
   protocolBlockedMinutes: number;
   hrConnected: boolean;
   onStart: () => void;
@@ -69,6 +71,8 @@ export const HrvCheckModal = ({
   liveRmssd,
   liveRrCount,
   reference,
+  todaySample,
+  demoMode,
   protocolBlockedMinutes,
   hrConnected,
   onStart,
@@ -192,6 +196,21 @@ export const HrvCheckModal = ({
                 <dd className="min-w-0 text-sm text-vp-text">{referenceLabel}</dd>
               </div>
             </dl>
+
+            {todaySample && !demoMode && (
+              <p className="mt-3 text-xs leading-5 text-vp-muted">
+                {t("Today's sample: {value} ms. A valid check will replace it.", {
+                  value: Math.round(todaySample.rmssd),
+                })}
+              </p>
+            )}
+
+            {demoMode && (
+              <div className="mt-4 flex items-start gap-2 border border-vp-warning/30 bg-vp-warning/5 px-3 py-2.5 text-xs leading-5 text-vp-warning">
+                <Activity size={14} className="mt-0.5 shrink-0" />
+                {t('Demo mode: simulated RR data is not saved to your reference.')}
+              </div>
+            )}
 
             {protocolBlockedMinutes > 0 && (
               <div
@@ -323,9 +342,21 @@ export const HrvCheckModal = ({
 
             <p className="mt-4 text-sm leading-6 text-vp-muted">{description}</p>
 
-            {valid && (
+            {valid && result.recorded && (
               <p className="mt-3 text-xs leading-5 text-vp-dim">
                 {t('Saved as a reference sample for future checks.')}
+              </p>
+            )}
+
+            {valid && result.recorded && (
+              <p className="mt-1 text-xs leading-5 text-vp-dim">
+                {t("Checking again today will replace today's sample.")}
+              </p>
+            )}
+
+            {demoMode && (
+              <p className="mt-3 text-xs leading-5 text-vp-warning">
+                {t('Demo mode: simulated RR data is not saved to your reference.')}
               </p>
             )}
 

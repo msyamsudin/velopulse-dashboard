@@ -97,6 +97,8 @@ const emptyCsc = (): CscTracker => ({
  * adalah sumber daya (bukan data tampilan) dan tidak boleh ikut ter-render.
  */
 let simulationTimer: ReturnType<typeof setInterval> | null = null;
+let simulationHrvTimer: ReturnType<typeof setInterval> | null = null;
+let simulationHrvLastBeatAt = 0;
 let simulationState: SimulationState | null = null;
 
 const stopSimulationTimer = () => {
@@ -104,6 +106,11 @@ const stopSimulationTimer = () => {
     clearInterval(simulationTimer);
     simulationTimer = null;
   }
+  if (simulationHrvTimer !== null) {
+    clearInterval(simulationHrvTimer);
+    simulationHrvTimer = null;
+  }
+  simulationHrvLastBeatAt = 0;
   simulationState = null;
 };
 
@@ -561,6 +568,7 @@ export const useBluetoothStore = create<BluetoothState>((set, get) => ({
     stopSimulationTimer();
     simulationState = createSimulationState(profile);
     const startedAt = Date.now();
+    simulationHrvLastBeatAt = startedAt;
 
     set({
       isSimulating: true,
@@ -610,6 +618,21 @@ export const useBluetoothStore = create<BluetoothState>((set, get) => ({
         cumulativeCalories: telemetry.calories
       }));
     }, SIMULATION_TICK_MS);
+
+    // Mode demo juga memancarkan paket RR sintetis supaya alur cek HRV bisa
+    // dicoba tanpa strap. Interval detak mengikuti HR simulasi dengan variasi
+    // halus; hanya listener cek HRV aktif yang menerimanya, dan hasil demo tidak
+    // pernah disimpan ke buffer acuan nyata.
+    simulationHrvTimer = setInterval(() => {
+      const now = Date.now();
+      const heartRate = get().data.heartRate || 60;
+      const baseRr = 60_000 / Math.max(heartRate, 30);
+      const variation = Math.sin(now / 2400) * 18 + Math.sin(now / 1700) * 12;
+      const rrIntervalMs = Math.max(300, Math.round(baseRr + variation));
+      if (now - simulationHrvLastBeatAt < rrIntervalMs) return;
+      simulationHrvLastBeatAt = now;
+      publishHrvPacket({ receivedAt: now, rrIntervalsMs: [rrIntervalMs] });
+    }, 50);
   },
 
   stopSimulation: () => {

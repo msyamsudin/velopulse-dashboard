@@ -23,7 +23,9 @@ vi.mock('./supabase', () => ({ getSupabaseClient }));
 const NOW = new Date(2026, 7, 16, 8, 0);
 const CLOUD_WORKSPACE = { userId: 'user-1', url: 'https://project-a.supabase.co' };
 
-const makeClient = (remoteRows: { sample_date: string; rmssd: string | number }[]) => {
+const makeClient = (
+  remoteRows: { sample_date: string; rmssd: string | number; updated_at?: string }[]
+) => {
   const upsert = vi.fn().mockResolvedValue({ error: null });
   const deleteLt = vi.fn().mockResolvedValue({ error: null });
   const deleteEq = vi.fn(() => ({ lt: deleteLt }));
@@ -62,10 +64,52 @@ afterEach(() => {
 describe('HRV cloud sync helpers', () => {
   it('maps remote rows and computes the 28-day cutoff', () => {
     expect(hrvSampleCutoffDate(NOW)).toBe('2026-07-19');
-    expect(mapHrvSampleRows([{ sample_date: '2026-08-14', rmssd: '52.5' }])).toEqual([
-      { date: '2026-08-14', rmssd: 52.5 },
+    expect(
+      mapHrvSampleRows([
+        { sample_date: '2026-08-14', rmssd: '52.5', updated_at: '2026-08-14T07:00:00.000Z' },
+        { sample_date: '2026-08-15', rmssd: '55', updated_at: 'not-a-date' },
+      ])
+    ).toEqual([
+      { date: '2026-08-14', rmssd: 52.5, updatedAt: '2026-08-14T07:00:00.000Z' },
+      { date: '2026-08-15', rmssd: 55 },
     ]);
     expect(mapHrvSampleRows(null)).toEqual([]);
+  });
+
+  it('keeps the newer remote sample when its timestamp is later than local', async () => {
+    activateCloudWorkspace(CLOUD_WORKSPACE.userId, CLOUD_WORKSPACE.url);
+    const remoteUpdatedAt = '2026-08-15T09:00:00.000Z';
+    const { client, upsert } = makeClient([
+      { sample_date: '2026-08-15', rmssd: '58', updated_at: remoteUpdatedAt },
+    ]);
+    getSupabaseClient.mockResolvedValue(client);
+    saveHrvSamples(
+      [
+        {
+          date: '2026-08-15',
+          rmssd: 56,
+          updatedAt: '2026-08-15T06:00:00.000Z',
+        },
+      ],
+      NOW
+    );
+
+    const merged = await syncHrvSamplesWithCloud(NOW);
+
+    expect(merged).toEqual([
+      { date: '2026-08-15', rmssd: 58, updatedAt: remoteUpdatedAt },
+    ]);
+    expect(upsert).toHaveBeenCalledWith(
+      [
+        {
+          user_id: 'user-1',
+          sample_date: '2026-08-15',
+          rmssd: 58,
+          updated_at: remoteUpdatedAt,
+        },
+      ],
+      { onConflict: 'user_id,sample_date' }
+    );
   });
 
   it('keeps local workspace samples offline without touching Supabase', async () => {

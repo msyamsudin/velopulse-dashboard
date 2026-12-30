@@ -30,6 +30,11 @@ export interface HrvSample {
   date: string;
   /** RMSSD hasil pengukuran valid (ms). */
   rmssd: number;
+  /**
+   * Waktu pembaruan terakhir (ISO) untuk memilih versi terbaru saat sampel
+   * tanggal yang sama datang dari perangkat lain. Opsional untuk data lama.
+   */
+  updatedAt?: string;
 }
 
 export interface HrvBaselineSummary {
@@ -83,14 +88,18 @@ export const normalizeHrvSamples = (raw: unknown, now = new Date()): HrvSample[]
   const byDate = new Map<string, HrvSample>();
   for (const entry of raw) {
     if (!entry || typeof entry !== 'object') continue;
-    const { date, rmssd } = entry as Partial<HrvSample>;
+    const { date, rmssd, updatedAt } = entry as Partial<HrvSample>;
     if (typeof date !== 'string' || typeof rmssd !== 'number') continue;
     if (!Number.isFinite(rmssd) || rmssd <= 0) continue;
     const day = dateKeyToDayNumber(date);
     if (day === null) continue;
     const ageDays = todayDay - day;
     if (ageDays < 0 || ageDays > HRV_BASELINE_WINDOW_DAYS) continue;
-    byDate.set(date, { date, rmssd });
+    const normalized: HrvSample = { date, rmssd };
+    if (typeof updatedAt === 'string' && Number.isFinite(new Date(updatedAt).getTime())) {
+      normalized.updatedAt = updatedAt;
+    }
+    byDate.set(date, normalized);
   }
 
   return [...byDate.values()]
@@ -136,10 +145,21 @@ export const resolveHrvReference = (raw: unknown, now = new Date()): HrvReferenc
   };
 };
 
+const localShouldWin = (local: HrvSample, remote: HrvSample): boolean => {
+  const localTime = local.updatedAt ? new Date(local.updatedAt).getTime() : Number.NaN;
+  const remoteTime = remote.updatedAt ? new Date(remote.updatedAt).getTime() : Number.NaN;
+  if (Number.isFinite(localTime) && Number.isFinite(remoteTime)) {
+    return localTime >= remoteTime;
+  }
+  // Data lama tanpa cap waktu: pertahankan perilaku lokal menang supaya hasil
+  // yang belum sempat tersinkron tidak tertimpa salinan remote.
+  return true;
+};
+
 /**
  * Gabungkan sampel lokal dan remote. Tanggal yang hanya ada di salah satu
- * sumber tetap dipertahankan; untuk tanggal yang sama, sampel lokal menang
- * supaya hasil yang belum sempat tersinkron tidak tertimpa salinan lama.
+ * sumber tetap dipertahankan; untuk tanggal yang sama, versi dengan cap waktu
+ * terbaru menang, dan lokal menang bila cap waktu tidak tersedia.
  */
 export const mergeHrvSamples = (
   localRaw: unknown,
@@ -151,7 +171,10 @@ export const mergeHrvSamples = (
     byDate.set(sample.date, sample);
   }
   for (const sample of normalizeHrvSamples(localRaw, now)) {
-    byDate.set(sample.date, sample);
+    const existing = byDate.get(sample.date);
+    if (!existing || localShouldWin(sample, existing)) {
+      byDate.set(sample.date, sample);
+    }
   }
   return normalizeHrvSamples([...byDate.values()], now);
 };
@@ -237,7 +260,11 @@ export interface CollectHrvSampleResult {
 export const collectHrvSample = (rmssd: number, now = new Date()): CollectHrvSampleResult => {
   const existing = loadHrvSamples(now);
   const reference = resolveHrvReference(existing, now);
-  const samples = addHrvSample(existing, { date: todayKey(now), rmssd }, now);
+  const samples = addHrvSample(
+    existing,
+    { date: todayKey(now), rmssd, updatedAt: now.toISOString() },
+    now
+  );
   saveHrvSamples(samples, now);
   return { reference, samples };
 };
@@ -249,7 +276,7 @@ export const collectHrvSample = (rmssd: number, now = new Date()): CollectHrvSam
 export const completeHrvMeasurement = (
   packets: HrvRrPacket[],
   now = new Date(),
-  options: { interrupted?: boolean } = {}
+  options: { interrupted?: boolean; persist?: boolean } = {}
 ): HrvCheckOutcome => {
   const existing = loadHrvSamples(now);
   const referenceState = resolveHrvReference(existing, now);
@@ -259,9 +286,15 @@ export const completeHrvMeasurement = (
     return { ...evaluation, recorded: false, samples: existing };
   }
 
+  // Mode demo mengevaluasi alur yang sama tetapi tidak boleh mencemari buffer
+  // acuan nyata pengguna.
+  if (options.persist === false) {
+    return { ...evaluation, recorded: false, samples: existing };
+  }
+
   const samples = addHrvSample(
     existing,
-    { date: todayKey(now), rmssd: evaluation.rmssd },
+    { date: todayKey(now), rmssd: evaluation.rmssd, updatedAt: now.toISOString() },
     now
   );
   saveHrvSamples(samples, now);

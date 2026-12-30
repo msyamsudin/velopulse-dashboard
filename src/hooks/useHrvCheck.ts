@@ -12,6 +12,7 @@ import {
   completeHrvMeasurement,
   loadHrvBaselineSummary,
   type HrvCheckOutcome,
+  type HrvSample,
 } from '@/lib/hrv-baseline';
 import { subscribeHrvPackets } from '@/lib/hrv-capture';
 import { checkHrvProtocol, type HrvProtocolGuard } from '@/lib/hrv-protocol';
@@ -24,6 +25,7 @@ import { useWorkoutStore } from '@/store/useWorkoutStore';
 export type HrvCheckStatus = 'closed' | 'intro' | 'measuring' | 'result';
 
 const readReference = (): HrvReferenceState => loadHrvBaselineSummary().reference;
+const readTodaySample = (): HrvSample | null => loadHrvBaselineSummary().todaySample;
 const readProtocol = (): HrvProtocolGuard =>
   checkHrvProtocol(useWorkoutStore.getState().sessionHistory, new Date());
 const ALLOWED: HrvProtocolGuard = { blocked: false, minutesRemaining: 0 };
@@ -37,6 +39,7 @@ const ALLOWED: HrvProtocolGuard = { blocked: false, minutesRemaining: 0 };
  */
 export const useHrvCheck = () => {
   const currentHr = useBluetoothStore((state) => state.data.heartRate || 0);
+  const demoMode = useBluetoothStore((state) => state.isSimulating);
 
   const [status, setStatus] = useState<HrvCheckStatus>('closed');
   const [remaining, setRemaining] = useState(HRV_CHECK_SECONDS);
@@ -44,6 +47,7 @@ export const useHrvCheck = () => {
   const [liveRmssd, setLiveRmssd] = useState<number | null>(null);
   const [liveRrCount, setLiveRrCount] = useState(0);
   const [reference, setReference] = useState<HrvReferenceState>(readReference);
+  const [todaySample, setTodaySample] = useState<HrvSample | null>(null);
   const [protocol, setProtocol] = useState<HrvProtocolGuard>(ALLOWED);
 
   const statusRef = useRef<HrvCheckStatus>('closed');
@@ -89,11 +93,17 @@ export const useHrvCheck = () => {
     stopListening();
     deadlineRef.current = null;
 
-    const outcome = completeHrvMeasurement(packetsRef.current, new Date(), { interrupted });
+    const persist = !useBluetoothStore.getState().isSimulating;
+    const outcome = completeHrvMeasurement(packetsRef.current, new Date(), {
+      interrupted,
+      persist,
+    });
     packetsRef.current = [];
     setRemaining(0);
     setResult(outcome);
-    setReference(loadHrvBaselineSummary().reference);
+    const summary = loadHrvBaselineSummary();
+    setReference(summary.reference);
+    setTodaySample(summary.todaySample);
     changeStatus('result');
 
     if (outcome.recorded && getActiveWorkspace().kind === 'cloud') {
@@ -127,12 +137,14 @@ export const useHrvCheck = () => {
     if (statusRef.current !== 'closed') return;
     resetMeasurement();
     setReference(readReference());
+    setTodaySample(readTodaySample());
     setProtocol(readProtocol());
     changeStatus('intro');
   }, [changeStatus, resetMeasurement]);
 
   const close = useCallback(() => {
     resetMeasurement();
+    setTodaySample(null);
     setProtocol(ALLOWED);
     changeStatus('closed');
   }, [changeStatus, resetMeasurement]);
@@ -141,6 +153,7 @@ export const useHrvCheck = () => {
     const ble = useBluetoothStore.getState();
     resetMeasurement();
     setReference(readReference());
+    setTodaySample(readTodaySample());
     const guard = readProtocol();
     setProtocol(guard);
     // Guard protokol: latihan yang baru selesai masih memengaruhi HRV. Cek
@@ -209,6 +222,8 @@ export const useHrvCheck = () => {
     liveRmssd,
     liveRrCount,
     reference,
+    todaySample,
+    demoMode,
     protocol,
     open,
     start,

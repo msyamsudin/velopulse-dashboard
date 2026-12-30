@@ -7,6 +7,7 @@ import {
   HRV_BASELINE_MIN_SAMPLES,
   HRV_SAMPLES_STORAGE_KEY,
   loadHrvSamples,
+  mergeHrvSamples,
   normalizeHrvSamples,
   resolveHrvReference,
   saveHrvSamples,
@@ -203,6 +204,31 @@ describe('addHrvSample', () => {
     expect(next[6]).toEqual(sample('2026-08-08', 55));
   });
 
+  it('mergeHrvSamples picks the newest timestamp for the same date', () => {
+    const now = at(2026, 8, 16);
+    const localOlder = [
+      sample('2026-08-14', 50),
+      { ...sample('2026-08-15', 55), updatedAt: '2026-08-15T06:00:00.000Z' },
+    ];
+    const remoteNewer = [
+      { ...sample('2026-08-14', 60), updatedAt: '2026-08-15T07:00:00.000Z' },
+      { ...sample('2026-08-15', 58), updatedAt: '2026-08-15T08:00:00.000Z' },
+    ];
+
+    expect(mergeHrvSamples(localOlder, remoteNewer, now)).toEqual([
+      { ...sample('2026-08-14', 50) },
+      { ...sample('2026-08-15', 58), updatedAt: '2026-08-15T08:00:00.000Z' },
+    ]);
+
+    const localNewer = [
+      { ...sample('2026-08-14', 62), updatedAt: '2026-08-15T09:00:00.000Z' },
+    ];
+    expect(mergeHrvSamples(localNewer, remoteNewer, now)[0]).toEqual({
+      ...sample('2026-08-14', 62),
+      updatedAt: '2026-08-15T09:00:00.000Z',
+    });
+  });
+
   it('ignores invalid, future, and expired samples', () => {
     const existing = [sample('2026-08-14', 50)];
     expect(addHrvSample(existing, sample('2026-08-17', 50), now)).toEqual(existing);
@@ -283,13 +309,19 @@ describe('HRV sample storage', () => {
       requiredSamples: HRV_BASELINE_MIN_SAMPLES,
     });
     expect(first.samples).toHaveLength(4);
-    expect(first.samples[3]).toEqual(sample('2026-08-16', 45));
+    expect(first.samples[3]).toEqual({
+      ...sample('2026-08-16', 45),
+      updatedAt: now.toISOString(),
+    });
 
     const second = collectHrvSample(60, now);
     expect(second.reference.reference).toBe(52);
     expect(second.reference.sampleCount).toBe(3);
     expect(second.samples).toHaveLength(4);
-    expect(second.samples[3]).toEqual(sample('2026-08-16', 60));
+    expect(second.samples[3]).toEqual({
+      ...sample('2026-08-16', 60),
+      updatedAt: now.toISOString(),
+    });
     expect(loadHrvSamples(now)).toEqual(second.samples);
   });
 
@@ -302,7 +334,9 @@ describe('HRV sample storage', () => {
       sampleCount: 0,
       requiredSamples: HRV_BASELINE_MIN_SAMPLES,
     });
-    expect(first.samples).toEqual([sample('2026-08-16', 50)]);
+    expect(first.samples).toEqual([
+      { ...sample('2026-08-16', 50), updatedAt: now.toISOString() },
+    ]);
   });
 
   it('completeHrvMeasurement records only valid checks and replaces same-day samples', () => {
@@ -326,7 +360,10 @@ describe('HRV sample storage', () => {
     expect(first.reference).toBe(52);
     expect(first.readiness).toBe('strained');
     expect(first.samples).toHaveLength(4);
-    expect(first.samples[3]).toEqual(sample('2026-08-16', 20));
+    expect(first.samples[3]).toEqual({
+      ...sample('2026-08-16', 20),
+      updatedAt: now.toISOString(),
+    });
 
     const secondPackets = Array.from({ length: 45 }, (_, index) => ({
       receivedAt: index * 1000,
@@ -335,7 +372,27 @@ describe('HRV sample storage', () => {
     const second = completeHrvMeasurement(secondPackets, now);
     expect(second.recorded).toBe(true);
     expect(second.samples).toHaveLength(4);
-    expect(second.samples[3]).toEqual(sample('2026-08-16', 50));
+    expect(second.samples[3]).toEqual({
+      ...sample('2026-08-16', 50),
+      updatedAt: now.toISOString(),
+    });
+  });
+
+  it('completeHrvMeasurement can evaluate a demo check without persisting it', () => {
+    const now = at(2026, 8, 16);
+    const initial = [sample('2026-08-10', 48), sample('2026-08-14', 52)];
+    saveHrvSamples(initial, now);
+    const packets = Array.from({ length: 45 }, (_, index) => ({
+      receivedAt: index * 1000,
+      rrIntervalsMs: [index % 2 === 0 ? 1000 : 1020],
+    }));
+
+    const outcome = completeHrvMeasurement(packets, now, { persist: false });
+    expect(outcome.valid).toBe(true);
+    expect(outcome.rmssd).toBe(20);
+    expect(outcome.recorded).toBe(false);
+    expect(outcome.samples).toEqual(initial);
+    expect(loadHrvSamples(now)).toEqual(initial);
   });
 
   it('completeHrvMeasurement leaves the buffer untouched for invalid or interrupted checks', () => {
