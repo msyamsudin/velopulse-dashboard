@@ -978,6 +978,8 @@ const id: Record<string, string> = {
   'Your reference is stale. This result is saved as a fresh sample for your next check.': 'Acuan Anda sudah kedaluwarsa. Hasil ini disimpan sebagai sampel baru untuk cek berikutnya.',
   'Saved as a reference sample for future checks.': 'Disimpan sebagai sampel acuan untuk cek berikutnya.',
   'RMSSD is recorded. Repeat the check a few times to build a personal reference.': 'RMSSD sudah tercatat. Ulangi cek beberapa kali untuk membentuk acuan pribadi.',
+  'Measure at a consistent time, ideally before training.': 'Ukur pada jam yang konsisten, idealnya sebelum latihan.',
+  'Wait {minutes} min after your last workout before checking HRV.': 'Tunggu {minutes} menit setelah latihan terakhir sebelum cek HRV.',
   'HRV not measured': 'HRV belum terukur',
   'Your heart-rate strap did not send RR intervals. Use a strap that supports RR intervals.': 'Strap detak jantung tidak mengirim interval RR. Gunakan strap yang mendukung interval RR.',
   'Not enough heartbeat intervals were collected. Keep the strap on and try again.': 'Interval detak jantung yang terkumpul belum cukup. Pakai strap dan coba lagi.',

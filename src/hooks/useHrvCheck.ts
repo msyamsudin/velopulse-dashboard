@@ -14,14 +14,19 @@ import {
   type HrvCheckOutcome,
 } from '@/lib/hrv-baseline';
 import { subscribeHrvPackets } from '@/lib/hrv-capture';
+import { checkHrvProtocol, type HrvProtocolGuard } from '@/lib/hrv-protocol';
 import { pushHrvSamplesToCloud } from '@/lib/hrv-sync';
 import { getActiveWorkspace } from '@/lib/workspace';
 import { buildLogTag } from '@/lib/version';
 import { useBluetoothStore } from '@/store/useBluetoothStore';
+import { useWorkoutStore } from '@/store/useWorkoutStore';
 
 export type HrvCheckStatus = 'closed' | 'intro' | 'measuring' | 'result';
 
 const readReference = (): HrvReferenceState => loadHrvBaselineSummary().reference;
+const readProtocol = (): HrvProtocolGuard =>
+  checkHrvProtocol(useWorkoutStore.getState().sessionHistory, new Date());
+const ALLOWED: HrvProtocolGuard = { blocked: false, minutesRemaining: 0 };
 
 /**
  * Pemandu cek HRV berdiri sendiri: hanya membaca strap detak jantung saat
@@ -39,6 +44,7 @@ export const useHrvCheck = () => {
   const [liveRmssd, setLiveRmssd] = useState<number | null>(null);
   const [liveRrCount, setLiveRrCount] = useState(0);
   const [reference, setReference] = useState<HrvReferenceState>(readReference);
+  const [protocol, setProtocol] = useState<HrvProtocolGuard>(ALLOWED);
 
   const statusRef = useRef<HrvCheckStatus>('closed');
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -121,11 +127,13 @@ export const useHrvCheck = () => {
     if (statusRef.current !== 'closed') return;
     resetMeasurement();
     setReference(readReference());
+    setProtocol(readProtocol());
     changeStatus('intro');
   }, [changeStatus, resetMeasurement]);
 
   const close = useCallback(() => {
     resetMeasurement();
+    setProtocol(ALLOWED);
     changeStatus('closed');
   }, [changeStatus, resetMeasurement]);
 
@@ -133,6 +141,15 @@ export const useHrvCheck = () => {
     const ble = useBluetoothStore.getState();
     resetMeasurement();
     setReference(readReference());
+    const guard = readProtocol();
+    setProtocol(guard);
+    // Guard protokol: latihan yang baru selesai masih memengaruhi HRV. Cek
+    // tetap bisa dilakukan tanpa latihan sama sekali, selama bukan setelah
+    // latihan dalam 60 menit terakhir.
+    if (guard.blocked) {
+      changeStatus('intro');
+      return;
+    }
     // Hanya strap HR yang disyaratkan; sepeda statis tidak relevan di sini.
     if (!ble.hrConnected) {
       changeStatus('intro');
@@ -154,6 +171,16 @@ export const useHrvCheck = () => {
     changeStatus('measuring');
     startTicker();
   }, [changeStatus, resetMeasurement, startTicker]);
+
+  // Saat modal dibiarkan terbuka selama jeda protokol, buka kembali tombol
+  // mulai begitu 60 menit sejak latihan terakhir benar-benar terlewati.
+  useEffect(() => {
+    if (status !== 'intro' || !protocol.blocked) return;
+    const timer = setInterval(() => {
+      setProtocol(readProtocol());
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [protocol.blocked, status]);
 
   // Strap putus di tengah pengukuran: selesaikan sebagai interrupted tanpa
   // menyentuh buffer acuan. Langganan store dipakai supaya deteksi putus tidak
@@ -182,6 +209,7 @@ export const useHrvCheck = () => {
     liveRmssd,
     liveRrCount,
     reference,
+    protocol,
     open,
     start,
     close,

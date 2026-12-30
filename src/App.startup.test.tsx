@@ -202,6 +202,7 @@ vi.mock('./hooks/useHrvCheck', () => ({
     liveRmssd: null,
     liveRrCount: 0,
     reference: { status: 'building', reference: null, sampleCount: 0, requiredSamples: 3 },
+    protocol: { blocked: false, minutesRemaining: 0 },
     open: vi.fn(),
     start: vi.fn(),
     close: vi.fn(),

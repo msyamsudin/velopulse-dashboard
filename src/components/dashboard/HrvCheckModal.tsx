@@ -19,6 +19,7 @@ export interface HrvCheckModalProps {
   liveRmssd: number | null;
   liveRrCount: number;
   reference: HrvReferenceState;
+  protocolBlockedMinutes: number;
   hrConnected: boolean;
   onStart: () => void;
   onConnectHr: () => void;
@@ -68,6 +69,7 @@ export const HrvCheckModal = ({
   liveRmssd,
   liveRrCount,
   reference,
+  protocolBlockedMinutes,
   hrConnected,
   onStart,
   onConnectHr,
@@ -148,6 +150,9 @@ export const HrvCheckModal = ({
             <p className="mt-2 text-sm leading-6 text-vp-muted">
               {t('Check your body condition from heart-rate variability.')}
             </p>
+            <p className="mt-1 text-xs leading-5 text-vp-dim">
+              {t('Measure at a consistent time, ideally before training.')}
+            </p>
 
             <dl className="mt-5 border-y border-vp-border">
               <div className="flex items-baseline gap-4 border-b border-vp-border py-3">
@@ -188,6 +193,18 @@ export const HrvCheckModal = ({
               </div>
             </dl>
 
+            {protocolBlockedMinutes > 0 && (
+              <div
+                role="status"
+                className="mt-4 flex items-start gap-2 border border-vp-warning/30 bg-vp-warning/5 px-3 py-2.5 text-xs leading-5 text-vp-warning"
+              >
+                <Timer size={14} className="mt-0.5 shrink-0" />
+                {t('Wait {minutes} min after your last workout before checking HRV.', {
+                  minutes: protocolBlockedMinutes,
+                })}
+              </div>
+            )}
+
             {!hrConnected && (
               <div className="mt-4 flex items-start gap-2 border border-vp-warning/30 bg-vp-warning/5 px-3 py-2.5 text-xs leading-5 text-vp-warning">
                 <Heart size={14} className="mt-0.5 shrink-0" />
@@ -197,7 +214,12 @@ export const HrvCheckModal = ({
 
             <div className="mt-5 flex flex-col gap-2 sm:flex-row">
               {hrConnected ? (
-                <button type="button" onClick={onStart} className={PRIMARY_BUTTON_CLASS}>
+                <button
+                  type="button"
+                  onClick={onStart}
+                  disabled={protocolBlockedMinutes > 0}
+                  className={PRIMARY_BUTTON_CLASS}
+                >
                   <Play size={14} fill="currentColor" />
                   {t('Start check')}
                 </button>
@@ -309,7 +331,12 @@ export const HrvCheckModal = ({
 
             <div className="mt-5 flex flex-col gap-2 sm:flex-row">
               {hrConnected ? (
-                <button type="button" onClick={onStart} className={PRIMARY_BUTTON_CLASS}>
+                <button
+                  type="button"
+                  onClick={onStart}
+                  disabled={protocolBlockedMinutes > 0}
+                  className={PRIMARY_BUTTON_CLASS}
+                >
                   {valid ? t('Check again') : t('Try again')}
                 </button>
               ) : (

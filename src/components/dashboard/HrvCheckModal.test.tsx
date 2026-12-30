@@ -34,6 +34,7 @@ const baseProps: HrvCheckModalProps = {
   liveRmssd: null,
   liveRrCount: 0,
   reference: BUILDING_REFERENCE,
+  protocolBlockedMinutes: 0,
   hrConnected: true,
   onStart: vi.fn(),
   onConnectHr: vi.fn(),
@@ -90,8 +91,23 @@ describe('HrvCheckModal', () => {
   it('starts the check when the HR strap is connected', () => {
     const { onStart } = renderModal();
 
+    expect(
+      screen.getByText('Measure at a consistent time, ideally before training.')
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start check' }));
     expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks the start action until the post-workout cooldown has passed', () => {
+    const { onStart } = renderModal({ protocolBlockedMinutes: 30 });
+
+    expect(
+      screen.getByText('Wait 30 min after your last workout before checking HRV.')
+    ).toBeInTheDocument();
+    const start = screen.getByRole('button', { name: 'Start check' });
+    expect(start).toBeDisabled();
+    fireEvent.click(start);
+    expect(onStart).not.toHaveBeenCalled();
   });
 
   it('shows the countdown and live HRV inputs while measuring', () => {

@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useHrvCheck } from './useHrvCheck';
 import { useBluetoothStore } from '@/store/useBluetoothStore';
+import { useWorkoutStore, type WorkoutSession } from '@/store/useWorkoutStore';
 import { publishHrvPacket } from '@/lib/hrv-capture';
 import { loadHrvSamples, saveHrvSamples, type HrvSample } from '@/lib/hrv-baseline';
 import { activateLocalWorkspace } from '@/lib/workspace';
@@ -13,6 +14,27 @@ const priorSamples: HrvSample[] = [
   { date: '2026-08-12', rmssd: 52 },
   { date: '2026-08-14', rmssd: 56 },
 ];
+
+const workoutEndingAt = (
+  end: Date,
+  durationSeconds = 1800,
+  overrides: Partial<WorkoutSession> = {}
+): WorkoutSession => ({
+  id: 'workout-1',
+  sessionStartTime: end.getTime() - durationSeconds * 1000,
+  date: end.toISOString(),
+  duration: durationSeconds,
+  stats: {
+    avgHr: 130,
+    maxHr: 160,
+    avgPower: 180,
+    maxPower: 300,
+    avgCadence: 80,
+    maxCadence: 95,
+  },
+  history: [],
+  ...overrides,
+});
 
 const measure = (variance: number, count = 45) => {
   for (let index = 0; index < count; index += 1) {
@@ -36,6 +58,10 @@ describe('useHrvCheck', () => {
       hrConnected: false,
       bikeConnected: false,
       data: { heartRate: 0 },
+    });
+    useWorkoutStore.setState({
+      isRecording: false,
+      sessionHistory: [],
     });
   });
 
@@ -95,6 +121,74 @@ describe('useHrvCheck', () => {
       ...priorSamples,
       { date: '2026-08-16', rmssd: 20 },
     ]);
+  });
+
+  it('collects a sample without any workout when no session exists', () => {
+    useBluetoothStore.setState({ hrConnected: true });
+    const { result } = renderHook(() => useHrvCheck());
+
+    act(() => result.current.open());
+    expect(result.current.protocol).toEqual({ blocked: false, minutesRemaining: 0 });
+    act(() => result.current.start());
+    expect(result.current.status).toBe('measuring');
+  });
+
+  it('blocks the check when a workout ended less than 60 minutes ago', () => {
+    saveHrvSamples(priorSamples, NOW);
+    useBluetoothStore.setState({ hrConnected: true });
+    useWorkoutStore.setState({
+      sessionHistory: [
+        workoutEndingAt(new Date(NOW.getTime() - 30 * 60 * 1000)),
+      ],
+    });
+    const { result } = renderHook(() => useHrvCheck());
+
+    act(() => result.current.open());
+    expect(result.current.protocol).toEqual({ blocked: true, minutesRemaining: 30 });
+
+    act(() => result.current.start());
+    expect(result.current.status).toBe('intro');
+    expect(result.current.result).toBeNull();
+    expect(result.current.liveRrCount).toBe(0);
+    expect(loadHrvSamples(NOW)).toEqual(priorSamples);
+  });
+
+  it('ignores simulated workouts for the protocol guard', () => {
+    useBluetoothStore.setState({ hrConnected: true });
+    useWorkoutStore.setState({
+      sessionHistory: [
+        workoutEndingAt(new Date(NOW.getTime() - 5 * 60 * 1000), 600, {
+          simulated: true,
+        }),
+      ],
+    });
+    const { result } = renderHook(() => useHrvCheck());
+
+    act(() => result.current.open());
+    expect(result.current.protocol.blocked).toBe(false);
+    act(() => result.current.start());
+    expect(result.current.status).toBe('measuring');
+  });
+
+  it('re-enables the start button once the 60-minute cooldown passes', () => {
+    useBluetoothStore.setState({ hrConnected: true });
+    useWorkoutStore.setState({
+      sessionHistory: [
+        workoutEndingAt(new Date(NOW.getTime() - 50 * 60 * 1000), 600),
+      ],
+    });
+    const { result } = renderHook(() => useHrvCheck());
+
+    act(() => result.current.open());
+    expect(result.current.protocol.blocked).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(20 * 60 * 1000 + 1000);
+    });
+    expect(result.current.protocol).toEqual({ blocked: false, minutesRemaining: 0 });
+
+    act(() => result.current.start());
+    expect(result.current.status).toBe('measuring');
   });
 
   it('refuses to start without the HR strap', () => {

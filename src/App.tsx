@@ -651,6 +651,9 @@ export default function App() {
         liveRmssd={hrvCheck.liveRmssd}
         liveRrCount={hrvCheck.liveRrCount}
         reference={hrvCheck.reference}
+        protocolBlockedMinutes={
+          hrvCheck.protocol.blocked ? hrvCheck.protocol.minutesRemaining : 0
+        }
         hrConnected={hrConnected}
         onStart={hrvCheck.start}
         onConnectHr={connectHeartRate}
